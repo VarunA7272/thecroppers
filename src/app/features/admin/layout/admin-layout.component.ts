@@ -50,7 +50,14 @@ import { AdminService } from '../../../core/services/admin.service';
                 <rect x="14" y="12" width="7" height="9"></rect>
                 <rect x="3" y="16" width="7" height="5"></rect>
               </svg>
-              <span>Dashboard</span>
+              <span>Today's Floor</span>
+            </a>
+            <a routerLink="/admin/my-schedule" routerLinkActive="active">
+              <svg class="nav-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <polyline points="12 6 12 12 16 14"></polyline>
+              </svg>
+              <span>My Schedule</span>
             </a>
             <a routerLink="/admin/appointments" routerLinkActive="active">
               <svg class="nav-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -61,9 +68,17 @@ import { AdminService } from '../../../core/services/admin.service';
               </svg>
               <span>Appointments</span>
             </a>
+            <a routerLink="/admin/customers" routerLinkActive="active">
+              <svg class="nav-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                <circle cx="12" cy="7" r="4"></circle>
+              </svg>
+              <span>Clients</span>
+            </a>
             
-            <!-- Superadmin Only Tabs -->
+            <!-- Superadmin Setup Tabs -->
             @if (adminService.isSuperadmin()) {
+              <span class="nav-group-divider" aria-hidden="true"></span>
               <a routerLink="/admin/services" routerLinkActive="active">
                 <svg class="nav-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <circle cx="6" cy="6" r="3"></circle>

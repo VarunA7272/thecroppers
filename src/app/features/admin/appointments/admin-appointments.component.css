@@ -444,6 +444,18 @@
   border: 1px solid rgba(181, 136, 64, 0.3);
 }
 
+.status-checked_in {
+  background: rgba(59, 130, 246, 0.12);
+  color: #1d4ed8;
+  border: 1px solid rgba(59, 130, 246, 0.3);
+}
+
+.status-in_progress {
+  background: rgba(124, 58, 237, 0.12);
+  color: #6d28d9;
+  border: 1px solid rgba(124, 58, 237, 0.3);
+}
+
 .status-completed {
   background: rgba(21, 128, 61, 0.1);
   color: var(--color-success);
@@ -676,6 +688,21 @@
 .complete-btn:hover {
   color: var(--color-success);
   border-color: rgba(21, 128, 61, 0.4);
+}
+
+.complete-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.checkin-btn:hover {
+  color: #1d4ed8;
+  border-color: rgba(59, 130, 246, 0.4);
+}
+
+.inprogress-btn:hover {
+  color: #6d28d9;
+  border-color: rgba(124, 58, 237, 0.4);
 }
 
 .cancel-btn:hover {
@@ -1089,6 +1116,65 @@
   border-top: 1px solid var(--color-border-subtle);
 }
 
+.returning-guest-pill {
+  padding: 8px 12px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e40af;
+  border-radius: 6px;
+  font-size: 0.82rem;
+  margin-bottom: 12px;
+}
+
+.quick-service-chips-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.quick-srv-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #fbfaf8;
+  border: 1px solid rgba(28, 25, 23, 0.12);
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.15s ease;
+}
+
+.quick-srv-chip:hover {
+  border-color: var(--color-gold);
+  background: rgba(181, 136, 64, 0.05);
+}
+
+.quick-srv-chip.active {
+  background: rgba(181, 136, 64, 0.14);
+  border-color: var(--color-gold);
+  box-shadow: 0 1px 4px rgba(181, 136, 64, 0.15);
+}
+
+.quick-srv-chip .chip-name {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--color-light);
+  line-height: 1.2;
+}
+
+.quick-srv-chip .chip-price {
+  font-size: 0.75rem;
+  color: var(--color-gold-light);
+  font-weight: 700;
+  margin-top: 2px;
+}
+
+.walkin-modal-actions {
+  flex-wrap: wrap;
+}
+
 .delete-warning {
   font-size: 0.95rem;
   line-height: 1.6;
@@ -1408,7 +1494,7 @@
   color: #ffffff;
 }
 
-/* Feature 3.2: Color-Coded Status Accent Strip (4px Left Edge) */
+/* Feature 3.2: Color-Coded Status Accent Strip (5px Left Edge) */
 .appointment-card.status-strip-completed {
   border-left: 5px solid #22c55e !important;
 }
@@ -1419,6 +1505,16 @@
 
 .appointment-card.status-strip-booked {
   border-left: 5px solid #3b82f6 !important;
+}
+
+.appointment-card.status-strip-checkin {
+  border-left: 5px solid #60a5fa !important;
+  background: rgba(59, 130, 246, 0.03);
+}
+
+.appointment-card.status-strip-inprogress {
+  border-left: 5px solid #8b5cf6 !important;
+  background: rgba(124, 58, 237, 0.03);
 }
 
 .appointment-card.status-strip-cancelled {
@@ -1659,3 +1755,76 @@
   border-color: #ef4444;
   background: #fef2f2;
 }
+
+/* Checkout & Final Invoice Modal */
+.checkout-payment-pills {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.payment-mode-btn {
+  padding: 9px 10px;
+  border-radius: 6px;
+  background: #ffffff;
+  border: 1px solid rgba(28, 25, 23, 0.14);
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--color-light);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.payment-mode-btn:hover {
+  border-color: var(--color-gold);
+}
+
+.payment-mode-btn.active {
+  background: rgba(181, 136, 64, 0.14);
+  border-color: var(--color-gold);
+  color: #8c621d;
+  box-shadow: 0 1px 4px rgba(181, 136, 64, 0.15);
+}
+
+.checkout-invoice-preview {
+  background: #fbfaf8;
+  border: 1px solid rgba(181, 136, 64, 0.3);
+  border-radius: 8px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.invoice-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}
+
+.invoice-row.discount-row {
+  color: #16a34a;
+}
+
+.invoice-row.net-row {
+  color: var(--color-light);
+  padding-top: 4px;
+  border-top: 1px dashed rgba(28, 25, 23, 0.1);
+}
+
+.invoice-row.invoice-grand-total {
+  padding-top: 8px;
+  margin-top: 4px;
+  border-top: 1px solid rgba(28, 25, 23, 0.15);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--color-light);
+}
+
+.invoice-row.invoice-grand-total strong {
+  font-family: var(--font-heading);
+  font-size: 1.3rem;
+}
+

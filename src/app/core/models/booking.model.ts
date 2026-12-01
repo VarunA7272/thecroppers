@@ -32,7 +32,7 @@ export interface BookingResponse {
   success: boolean;
   appointmentId?: string;
   referenceNumber?: string;
-  status?: 'booked' | 'completed' | 'cancelled' | 'no_show';
+  status?: 'booked' | 'checked_in' | 'in_progress' | 'completed' | 'cancelled' | 'no_show';
   message?: string;
   serviceName?: string;
   services?: { id: string; name: string; price: number; duration_minutes: number }[];

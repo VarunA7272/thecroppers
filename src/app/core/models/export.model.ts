@@ -19,7 +19,7 @@ export interface ServiceHistoryRecord {
   customerName: string;
   customerPhone: string;
   assignedStaff: string;
-  status: 'booked' | 'completed' | 'cancelled' | 'no_show';
+  status: 'booked' | 'checked_in' | 'in_progress' | 'completed' | 'cancelled' | 'no_show';
 }
 
 export interface StaffAttendanceRecord {

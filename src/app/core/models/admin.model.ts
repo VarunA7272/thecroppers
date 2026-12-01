@@ -14,6 +14,7 @@ export interface StaffMember {
   name: string;
   role: string;
   specialization: 'hair' | 'beard' | 'skin' | 'all';
+  email?: string;
   phone?: string;
   is_active: boolean;
   base_salary?: number; // Monthly base salary in INR ₹ (e.g. 25000)
@@ -24,6 +25,8 @@ export interface CreateStaffPayload {
   name: string;
   role: string;
   specialization: 'hair' | 'beard' | 'skin' | 'all';
+  email?: string;
+  password?: string; // Optional initial login password to provision Supabase Auth account from UI
   phone?: string;
   is_active?: boolean;
   base_salary?: number;
@@ -34,6 +37,7 @@ export interface UpdateStaffPayload {
   name?: string;
   role?: string;
   specialization?: 'hair' | 'beard' | 'skin' | 'all';
+  email?: string;
   phone?: string;
   is_active?: boolean;
   base_salary?: number;
@@ -55,7 +59,7 @@ export interface AdminAppointment {
   date: string; // YYYY-MM-DD
   startTime: string; // HH:mm:ss
   endTime: string; // HH:mm:ss
-  status: 'booked' | 'completed' | 'cancelled' | 'no_show';
+  status: 'booked' | 'checked_in' | 'in_progress' | 'completed' | 'cancelled' | 'no_show';
   customer: {
     id?: string;
     name: string;
@@ -69,7 +73,12 @@ export interface AdminAppointment {
     categoryName?: string;
   };
   services?: AppointmentServiceItem[]; // Multi-service item breakdown
-  totalPrice?: number; // Total charges (sum of services or custom edited charges)
+  totalPrice?: number; // Total charges (net revenue + GST)
+  grossAmount?: number; // Catalog subtotal before discount
+  discountAmount?: number; // Discount applied at checkout
+  netRevenue?: number; // Net realized pre-tax service revenue (commission base)
+  gstAmount?: number; // Optional 18% GST (excluded from commission base)
+  tipAmount?: number; // Pass-through stylist tip/gratuity (excluded from salon revenue & commission)
   customPriceNote?: string; // e.g. "Special VIP rate", "Extra conditioning applied"
   paymentMethod?: 'cash' | 'upi' | 'card'; // Settlement method
   bookingSource?: 'online' | 'walk_in' | 'phone_call';
@@ -97,6 +106,7 @@ export interface CreateManualAppointmentPayload {
   staffId?: string; // Optional direct staff assignment
   notes?: string;
   bookingSource?: 'walk_in' | 'phone_call' | 'online';
+  status?: 'booked' | 'checked_in' | 'in_progress' | 'completed' | 'cancelled' | 'no_show';
 }
 
 export interface ReviewAndEditAppointmentPayload {
@@ -107,6 +117,15 @@ export interface ReviewAndEditAppointmentPayload {
   assignedStaff: StaffMember[];
   notes?: string;
   approveNow?: boolean;
+}
+
+export interface CompleteCheckoutPayload {
+  services: AppointmentServiceItem[];
+  discountAmount?: number;
+  discountNote?: string;
+  paymentMethod: 'cash' | 'upi' | 'card';
+  tipAmount?: number;
+  includeGst?: boolean;
 }
 
 export interface UpdateAppointmentPayload {
@@ -121,7 +140,7 @@ export interface UpdateAppointmentPayload {
 
 export interface AppointmentFilter {
   date?: string;
-  status?: 'all' | 'booked' | 'completed' | 'cancelled' | 'no_show';
+  status?: 'all' | 'booked' | 'checked_in' | 'in_progress' | 'completed' | 'cancelled' | 'no_show';
   unassignedOnly?: boolean;
   staffId?: string; // Filter by assigned staff member
   exceptionsOnly?: boolean; // Filter only pending review, walk-ins, phone, or custom priced
@@ -158,4 +177,18 @@ export interface UpdateCategoryPayload {
   name?: string;
   description?: string;
   display_order?: number;
+}
+
+export interface CustomerCrmProfile {
+  phone: string;
+  name: string;
+  totalVisits: number;
+  completedVisits: number;
+  lifetimeSpend: number;
+  lastVisitDate: string;
+  daysSinceLastVisit: number | null;
+  preferredStylist: string;
+  topServices: string[];
+  preferenceNotes: string;
+  appointments: AdminAppointment[];
 }

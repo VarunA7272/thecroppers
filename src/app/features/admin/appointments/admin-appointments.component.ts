@@ -169,6 +169,20 @@ import { SalonService } from '../../../core/models/service.model';
               <button 
                 type="button" 
                 class="status-pill-btn" 
+                [class.active]="selectedStatus() === 'checked_in'" 
+                (click)="setStatusFilter('checked_in')">
+                Checked In
+              </button>
+              <button 
+                type="button" 
+                class="status-pill-btn" 
+                [class.active]="selectedStatus() === 'in_progress'" 
+                (click)="setStatusFilter('in_progress')">
+                In Progress
+              </button>
+              <button 
+                type="button" 
+                class="status-pill-btn" 
                 [class.active]="selectedStatus() === 'completed'" 
                 (click)="setStatusFilter('completed')">
                 Completed
@@ -252,6 +266,8 @@ import { SalonService } from '../../../core/models/service.model';
                  [class.status-strip-completed]="apt.status === 'completed'"
                  [class.status-strip-pending]="apt.ownerApprovalStatus === 'pending' && apt.status === 'booked'"
                  [class.status-strip-booked]="apt.ownerApprovalStatus === 'approved' && apt.status === 'booked'"
+                 [class.status-strip-checkin]="apt.status === 'checked_in'"
+                 [class.status-strip-inprogress]="apt.status === 'in_progress'"
                  [class.status-strip-cancelled]="apt.status === 'cancelled' || apt.status === 'no_show'"
                  [class.unassigned-card]="apt.assignedStaff.length === 0 && apt.status === 'booked'">
               <!-- LINE 1: CLIENT NAME EMPHASIZED IN BOLD + STATUS & APPROVAL BADGES -->
@@ -276,7 +292,13 @@ import { SalonService } from '../../../core/models/service.model';
 
                 <div class="apt-top-badges">
                   <span class="apt-status-tag" [class]="'status-' + apt.status">
-                    {{ apt.status | uppercase }}
+                    {{ apt.status === 'booked' ? '📅 Booked'
+                     : apt.status === 'checked_in' ? '👋 Checked In'
+                     : apt.status === 'in_progress' ? '✂️ In Progress'
+                     : apt.status === 'completed' ? '✓ Completed'
+                     : apt.status === 'cancelled' ? 'Cancelled'
+                     : apt.status === 'no_show' ? 'No-Show'
+                     : apt.status }}
                   </span>
                   @if (apt.ownerApprovalStatus === 'approved') {
                     <span class="owner-badge approved" title="Approved by Owner">✓ Approved</span>
@@ -418,29 +440,83 @@ import { SalonService } from '../../../core/models/service.model';
               <div class="apt-actions-row">
                 <div class="action-buttons-group">
                   @if (apt.status === 'booked') {
-                    <button 
-                      type="button" 
-                      class="btn btn-ghost btn-sm complete-btn" 
-                      title="Mark as Completed"
-                      (click)="updateStatus(apt, 'completed')">
-                      ✓ Complete
+                    <button
+                      type="button"
+                      class="btn btn-ghost btn-sm complete-btn"
+                      [disabled]="isFutureDate(apt.date)"
+                      [title]="isFutureDate(apt.date) ? 'Cannot complete a future appointment' : 'Complete & Bill'"
+                      (click)="!isFutureDate(apt.date) && openCheckoutModal(apt)">
+                      ✓ Complete &amp; Bill
                     </button>
+                    @if (!isFutureDate(apt.date)) {
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-sm checkin-btn"
+                        title="Client has arrived — mark as Checked In"
+                        (click)="updateStatus(apt, 'checked_in')">
+                        👋 Check In
+                      </button>
+                    }
                     @if (adminService.isSuperadmin()) {
-                      <button 
-                        type="button" 
-                        class="btn btn-ghost btn-sm cancel-btn" 
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-sm cancel-btn"
                         title="Cancel Appointment"
                         (click)="updateStatus(apt, 'cancelled')">
                         Cancel
                       </button>
                     }
-                    <button 
-                      type="button" 
-                      class="btn btn-ghost btn-sm noshow-btn" 
+                    <button
+                      type="button"
+                      class="btn btn-ghost btn-sm noshow-btn"
                       title="Mark as No Show"
                       (click)="updateStatus(apt, 'no_show')">
                       No-Show
                     </button>
+                  } @else if (apt.status === 'checked_in') {
+                    <button
+                      type="button"
+                      class="btn btn-ghost btn-sm complete-btn"
+                      [disabled]="isFutureDate(apt.date)"
+                      [title]="isFutureDate(apt.date) ? 'Cannot complete a future appointment' : 'Complete & Bill'"
+                      (click)="!isFutureDate(apt.date) && openCheckoutModal(apt)">
+                      ✓ Complete &amp; Bill
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-ghost btn-sm inprogress-btn"
+                      title="Start service — mark In Progress"
+                      (click)="updateStatus(apt, 'in_progress')">
+                      ✂️ Start
+                    </button>
+                    @if (adminService.isSuperadmin()) {
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-sm cancel-btn"
+                        title="Cancel Appointment"
+                        (click)="updateStatus(apt, 'cancelled')">
+                        Cancel
+                      </button>
+                    }
+                  } @else if (apt.status === 'in_progress') {
+                    <!-- Complete: opens Checkout & Mid-Service Add-on Modal (only for today or past) -->
+                    <button
+                      type="button"
+                      class="btn btn-ghost btn-sm complete-btn"
+                      [disabled]="isFutureDate(apt.date)"
+                      [title]="isFutureDate(apt.date) ? 'Cannot complete a future appointment' : 'Review add-ons, payment & complete'"
+                      (click)="!isFutureDate(apt.date) && openCheckoutModal(apt)">
+                      ✓ Complete &amp; Bill
+                    </button>
+                    @if (adminService.isSuperadmin()) {
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-sm cancel-btn"
+                        title="Cancel Appointment"
+                        (click)="updateStatus(apt, 'cancelled')">
+                        Cancel
+                      </button>
+                    }
                   } @else if (apt.status === 'completed') {
                     <span class="status-note completed-note">✓ Service Completed</span>
                   } @else if (apt.status === 'cancelled') {
@@ -711,18 +787,42 @@ import { SalonService } from '../../../core/models/service.model';
               </div>
 
               <div class="form-group">
+                <label class="form-label">Phone Number (10 Digits) *</label>
+                <input 
+                  type="tel" 
+                  formControlName="customerPhone" 
+                  class="form-control" 
+                  placeholder="9826123456" 
+                  maxlength="10"
+                  (input)="onPhoneInput($event)">
+              </div>
+
+              @if (matchedCustomerName(); as match) {
+                <div class="returning-guest-pill">
+                  ✓ Returning Client: <strong>{{ match }}</strong> (auto-filled)
+                </div>
+              }
+
+              <div class="form-group">
                 <label class="form-label">Guest Full Name *</label>
                 <input type="text" formControlName="customerName" class="form-control" placeholder="e.g. Ramesh Patel">
               </div>
 
               <div class="form-group">
-                <label class="form-label">Phone Number (10 Digits) *</label>
-                <input type="tel" formControlName="customerPhone" class="form-control" placeholder="9826123456" maxlength="10">
-              </div>
-
-              <div class="form-group">
-                <label class="form-label">Select Treatment *</label>
-                <select formControlName="serviceId" class="form-control">
+                <label class="form-label">Quick Select Treatment *</label>
+                <div class="quick-service-chips-grid">
+                  @for (srv of popularServices(); track srv.id) {
+                    <button 
+                      type="button" 
+                      class="quick-srv-chip"
+                      [class.active]="walkinForm.get('serviceId')?.value === srv.id"
+                      (click)="selectQuickService(srv.id)">
+                      <span class="chip-name">{{ srv.name }}</span>
+                      <span class="chip-price">₹{{ srv.price }}</span>
+                    </button>
+                  }
+                </div>
+                <select formControlName="serviceId" class="form-control mt-2">
                   @for (srv of servicesList(); track srv.id) {
                     <option [value]="srv.id">{{ srv.name }} ({{ srv.duration_minutes }}m — ₹{{ srv.price }})</option>
                   }
@@ -772,11 +872,32 @@ import { SalonService } from '../../../core/models/service.model';
                 </div>
               }
 
-              <div class="modal-footer">
+              <div class="modal-footer walkin-modal-actions">
                 <button type="button" class="btn btn-ghost" (click)="closeWalkinModal()">Cancel</button>
-                <button type="submit" class="btn btn-primary" [disabled]="walkinForm.invalid">
-                  Create Booking
-                </button>
+                @if (walkinForm.get('bookingSource')?.value === 'walk_in') {
+                  <button 
+                    type="button" 
+                    class="btn btn-outline" 
+                    [disabled]="walkinForm.invalid"
+                    (click)="saveWalkinBooking('checked_in')">
+                    ⏳ Waiting Queue
+                  </button>
+                  <button 
+                    type="button" 
+                    class="btn btn-primary" 
+                    [disabled]="walkinForm.invalid"
+                    (click)="saveWalkinBooking('in_progress')">
+                    ✂️ Seat in Chair Now
+                  </button>
+                } @else {
+                  <button 
+                    type="button" 
+                    class="btn btn-primary" 
+                    [disabled]="walkinForm.invalid"
+                    (click)="saveWalkinBooking('booked')">
+                    📅 Book Appointment
+                  </button>
+                }
               </div>
             </form>
           </div>
@@ -803,6 +924,192 @@ import { SalonService } from '../../../core/models/service.model';
           </div>
         </div>
       }
+
+      <!-- 4. CHECKOUT & MID-SERVICE ADD-ON MODAL (SUPERADMIN & STAFF) -->
+      @if (checkoutAppointment(); as coApt) {
+        <div class="modal-backdrop" (click)="closeCheckoutModal()">
+          <div class="croppers-card modal-card review-modal-card" (click)="$event.stopPropagation()">
+            <div class="modal-header">
+              <div>
+                <h3 class="modal-title">Checkout &amp; Final Invoice</h3>
+                <span class="modal-sub-ref">{{ coApt.customer.name }} • {{ coApt.referenceNumber }}</span>
+              </div>
+              <button type="button" class="close-modal-btn" (click)="closeCheckoutModal()">✕</button>
+            </div>
+
+            <div class="review-modal-body">
+              <!-- Services Rendered & Mid-Service Add-ons -->
+              <div class="review-section-box">
+                <div class="review-section-header-flex">
+                  <span class="review-section-heading" style="margin-bottom:0;">Services Rendered</span>
+                  <span class="review-duration-tag">Duration: {{ checkoutTotalDuration() }}m</span>
+                </div>
+
+                <div class="review-services-list">
+                  @for (srv of checkoutServices(); track $index) {
+                    <div class="review-srv-row">
+                      <span class="srv-row-name">{{ srv.name }} <small>({{ srv.durationMinutes }}m)</small></span>
+                      <div class="srv-row-right">
+                        <strong class="srv-row-price">₹{{ srv.price }}</strong>
+                        @if (checkoutServices().length > 1) {
+                          <button
+                            type="button"
+                            class="remove-srv-btn"
+                            title="Remove Service"
+                            (click)="removeServiceFromCheckout($index)">✕</button>
+                        }
+                      </div>
+                    </div>
+                  }
+                </div>
+              </div>
+
+              <!-- Payment Mode (Primary 1-tap choice) -->
+              <div class="review-section-box">
+                <div class="form-group" style="margin-bottom: 10px;">
+                  <label class="form-label">Payment Mode *</label>
+                  <div class="checkout-payment-pills">
+                    <button
+                      type="button"
+                      class="payment-mode-btn"
+                      [class.active]="checkoutPaymentMethod() === 'cash'"
+                      (click)="checkoutPaymentMethod.set('cash')">
+                      💵 Cash
+                    </button>
+                    <button
+                      type="button"
+                      class="payment-mode-btn"
+                      [class.active]="checkoutPaymentMethod() === 'upi'"
+                      (click)="checkoutPaymentMethod.set('upi')">
+                      📱 UPI / QR
+                    </button>
+                    <button
+                      type="button"
+                      class="payment-mode-btn"
+                      [class.active]="checkoutPaymentMethod() === 'card'"
+                      (click)="checkoutPaymentMethod.set('card')">
+                      💳 Card
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-sm"
+                  style="width: 100%; justify-content: center;"
+                  (click)="showCheckoutExtras.set(!showCheckoutExtras())">
+                  {{ showCheckoutExtras() ? '▲ Hide Add-Ons, Discount, Tip & GST' : '+ Add Extra Service, Discount, Tip or 18% GST' }}
+                </button>
+
+                @if (showCheckoutExtras()) {
+                  <div style="margin-top: 12px; display: flex; flex-direction: column; gap: 12px;">
+                    <div class="add-srv-bar">
+                      <select #checkoutAddSelect class="form-control add-srv-select">
+                        <option value="">+ Add Extra Service...</option>
+                        @for (s of servicesList(); track s.id) {
+                          <option [value]="s.id">{{ s.name }} ({{ s.duration_minutes }}m — ₹{{ s.price }})</option>
+                        }
+                      </select>
+                      <button
+                        type="button"
+                        class="btn btn-outline btn-sm"
+                        (click)="addServiceToCheckout(checkoutAddSelect.value); checkoutAddSelect.value = ''">
+                        + Add
+                      </button>
+                    </div>
+
+                    <div class="form-row">
+                      <div class="form-group col-half">
+                        <label class="form-label">Discount (₹)</label>
+                        <input
+                          type="number"
+                          min="0"
+                          [max]="checkoutGrossTotal()"
+                          class="form-control"
+                          [value]="checkoutDiscount()"
+                          (input)="onCheckoutDiscountChange($event)">
+                      </div>
+                      <div class="form-group col-half">
+                        <label class="form-label">Stylist Tip (₹)</label>
+                        <input
+                          type="number"
+                          min="0"
+                          class="form-control"
+                          [value]="checkoutTip()"
+                          (input)="onCheckoutTipChange($event)">
+                      </div>
+                    </div>
+
+                    @if (checkoutDiscount() > 0) {
+                      <div class="form-group">
+                        <label class="form-label">Discount Reason</label>
+                        <input
+                          type="text"
+                          class="form-control"
+                          placeholder="e.g. Festive Offer / Loyalty"
+                          [value]="checkoutDiscountNote()"
+                          (input)="onCheckoutDiscountNoteChange($event)">
+                      </div>
+                    }
+
+                    <label class="approval-toggle-label">
+                      <input
+                        type="checkbox"
+                        [checked]="checkoutIncludeGst()"
+                        (change)="onCheckoutGstToggle($event)">
+                      <span>Include 18% GST on Invoice</span>
+                    </label>
+                  </div>
+                }
+              </div>
+
+              <!-- Live Final Invoice Preview -->
+              <div class="checkout-invoice-preview">
+                <div class="invoice-row">
+                  <span>Services Subtotal (Gross)</span>
+                  <span>₹{{ checkoutGrossTotal() | number }}</span>
+                </div>
+                @if (checkoutDiscount() > 0) {
+                  <div class="invoice-row discount-row">
+                    <span>Discount Applied</span>
+                    <span>-₹{{ checkoutDiscount() | number }}</span>
+                  </div>
+                }
+                <div class="invoice-row net-row">
+                  <span>Net Service Revenue (Commission Base)</span>
+                  <strong>₹{{ checkoutNetRevenue() | number }}</strong>
+                </div>
+                @if (checkoutIncludeGst()) {
+                  <div class="invoice-row">
+                    <span>GST (18%)</span>
+                    <span>+₹{{ checkoutGstAmount() | number }}</span>
+                  </div>
+                }
+                @if (checkoutTip() > 0) {
+                  <div class="invoice-row">
+                    <span>Stylist Tip (100% to Stylist)</span>
+                    <span>+₹{{ checkoutTip() | number }}</span>
+                  </div>
+                }
+                <div class="invoice-row invoice-grand-total">
+                  <span>Total Payable ({{ checkoutPaymentMethod() | uppercase }})</span>
+                  <strong class="text-gold">₹{{ checkoutGrandTotal() | number }}</strong>
+                </div>
+              </div>
+            </div>
+
+            <div class="modal-footer modal-actions-row">
+              <button type="button" class="btn btn-ghost" (click)="closeCheckoutModal()">Cancel</button>
+              <button
+                type="button"
+                class="btn btn-primary"
+                (click)="submitCheckout(coApt)">
+                ✓ Confirm Payment &amp; Complete
+              </button>
+            </div>
+          </div>
+        </div>
+      }
     </div>
   `,
   styleUrl: './admin-appointments.component.css'
@@ -819,7 +1126,7 @@ export class AdminAppointmentsComponent implements OnInit {
 
   readonly selectedDateMode = signal<'today' | 'tomorrow' | 'all' | 'custom'>('all');
   readonly selectedCustomDate = signal<string>(new Date().toISOString().split('T')[0]);
-  readonly selectedStatus = signal<'all' | 'booked' | 'completed' | 'cancelled' | 'no_show'>('all');
+  readonly selectedStatus = signal<'all' | 'booked' | 'checked_in' | 'in_progress' | 'completed' | 'cancelled' | 'no_show'>('all');
   readonly unassignedOnly = signal<boolean>(false);
   readonly selectedStaffId = signal<string>('');
 
@@ -866,6 +1173,36 @@ export class AdminAppointmentsComponent implements OnInit {
   readonly isWalkinModalOpen = signal<boolean>(false);
   readonly deletingAppointment = signal<AdminAppointment | null>(null);
   readonly actionFeedback = signal<string | null>(null);
+  readonly matchedCustomerName = signal<string | null>(null);
+  readonly popularServices = computed(() => this.servicesList().slice(0, 6));
+
+  // Checkout & Mid-Service Add-on Modal state
+  readonly checkoutAppointment = signal<AdminAppointment | null>(null);
+  readonly checkoutServices = signal<AppointmentServiceItem[]>([]);
+  readonly checkoutDiscount = signal<number>(0);
+  readonly checkoutDiscountNote = signal<string>('');
+  readonly checkoutPaymentMethod = signal<'cash' | 'upi' | 'card'>('cash');
+  readonly checkoutTip = signal<number>(0);
+  readonly checkoutIncludeGst = signal<boolean>(false);
+  readonly showCheckoutExtras = signal<boolean>(false);
+
+  readonly checkoutTotalDuration = computed(() =>
+    this.checkoutServices().reduce((sum, s) => sum + s.durationMinutes, 0)
+  );
+  readonly checkoutGrossTotal = computed(() =>
+    this.checkoutServices().reduce((sum, s) => sum + Number(s.price || 0), 0)
+  );
+  readonly checkoutNetRevenue = computed(() => {
+    const gross = this.checkoutGrossTotal();
+    const disc = Math.max(0, Math.min(this.checkoutDiscount(), gross));
+    return gross - disc;
+  });
+  readonly checkoutGstAmount = computed(() =>
+    this.checkoutIncludeGst() ? Math.round(this.checkoutNetRevenue() * 0.18) : 0
+  );
+  readonly checkoutGrandTotal = computed(() =>
+    this.checkoutNetRevenue() + this.checkoutGstAmount() + Math.max(0, this.checkoutTip())
+  );
 
   walkinForm: FormGroup = this.fb.group({
     bookingSource: ['walk_in', [Validators.required]],
@@ -989,7 +1326,7 @@ export class AdminAppointmentsComponent implements OnInit {
     }
   }
 
-  setStatusFilter(status: 'all' | 'booked' | 'completed' | 'cancelled' | 'no_show'): void {
+  setStatusFilter(status: 'all' | 'booked' | 'checked_in' | 'in_progress' | 'completed' | 'cancelled' | 'no_show'): void {
     this.selectedStatus.set(status);
   }
 
@@ -1136,6 +1473,26 @@ export class AdminAppointmentsComponent implements OnInit {
   // Walk-in / Phone Booking (Superadmin & Staff)
   openWalkinModal(): void {
     this.isWalkinModalOpen.set(true);
+    this.matchedCustomerName.set(null);
+
+    const now = new Date();
+    const hours = String(now.getHours()).padStart(2, '0');
+    const minutes = String(Math.floor(now.getMinutes() / 15) * 15).padStart(2, '0');
+    const currentTime = `${hours}:${minutes}`;
+
+    this.walkinForm.patchValue({
+      bookingSource: 'walk_in',
+      date: new Date().toISOString().split('T')[0],
+      startTime: currentTime,
+      customerName: '',
+      customerPhone: '',
+      notes: ''
+    });
+
+    if (this.servicesList().length > 0) {
+      this.walkinForm.patchValue({ serviceId: this.servicesList()[0].id });
+    }
+
     if (this.adminService.isStaff()) {
       const myStaffId = this.adminService.currentStaffId();
       if (myStaffId) {
@@ -1146,15 +1503,46 @@ export class AdminAppointmentsComponent implements OnInit {
 
   closeWalkinModal(): void {
     this.isWalkinModalOpen.set(false);
+    this.matchedCustomerName.set(null);
   }
 
-  async saveWalkinBooking(): Promise<void> {
+  onPhoneInput(event: Event): void {
+    const val = (event.target as HTMLInputElement).value.trim();
+    if (val.length === 10) {
+      const matched = this.appointments().find(a => a.customer.phone === val);
+      if (matched && matched.customer.name) {
+        this.matchedCustomerName.set(matched.customer.name);
+        this.walkinForm.patchValue({ customerName: matched.customer.name });
+      } else {
+        this.matchedCustomerName.set(null);
+      }
+    } else {
+      this.matchedCustomerName.set(null);
+    }
+  }
+
+  selectQuickService(serviceId: string): void {
+    this.walkinForm.patchValue({ serviceId });
+  }
+
+  async saveWalkinBooking(initialStatus: 'in_progress' | 'checked_in' | 'booked' = 'in_progress'): Promise<void> {
     if (this.walkinForm.invalid) return;
 
     const val = this.walkinForm.value;
-    const newApt = await this.adminService.createManualAppointment(val);
+    const targetStatus = val.bookingSource === 'walk_in' ? initialStatus : 'booked';
+    const newApt = await this.adminService.createManualAppointment({
+      ...val,
+      status: targetStatus
+    });
     await this.refreshData();
-    this.showToast(`Created booking ${newApt.referenceNumber} for ${val.customerName}.`);
+
+    const statusMsg = targetStatus === 'in_progress'
+      ? `✂️ Seated ${val.customerName} in chair (In Progress)`
+      : targetStatus === 'checked_in'
+      ? `⏳ Added ${val.customerName} to waiting queue (Checked In)`
+      : `📅 Booked appointment for ${val.customerName}`;
+
+    this.showToast(statusMsg);
     this.closeWalkinModal();
   }
 
@@ -1169,22 +1557,135 @@ export class AdminAppointmentsComponent implements OnInit {
   }
 
   async executeDelete(apt: AdminAppointment): Promise<void> {
-    await this.adminService.deleteAppointment(apt.id);
-    this.showToast(`Deleted booking ${apt.referenceNumber}.`);
+    const deleted = await this.adminService.deleteAppointment(apt.id);
     this.deletingAppointment.set(null);
-    await this.refreshData();
+    if (deleted) {
+      this.showToast(`Deleted booking ${apt.referenceNumber}.`);
+      await this.refreshData();
+    } else {
+      this.showToast(`⚠️ Could not delete booking ${apt.referenceNumber} from database.`);
+    }
   }
 
   // Status Update (Allowed for both roles)
   async updateStatus(
     apt: AdminAppointment,
-    status: 'booked' | 'completed' | 'cancelled' | 'no_show'
+    status: 'booked' | 'checked_in' | 'in_progress' | 'completed' | 'cancelled' | 'no_show'
   ): Promise<void> {
     const success = await this.adminService.updateAppointmentStatus(apt.id, status);
     if (success) {
       await this.refreshData();
-      this.showToast(`Appointment ${apt.referenceNumber} marked as ${status}.`);
+      const labels: Record<string, string> = {
+        booked: 'Booked',
+        checked_in: 'Checked In',
+        in_progress: 'In Progress',
+        completed: 'Completed',
+        cancelled: 'Cancelled',
+        no_show: 'No-Show'
+      };
+      this.showToast(`${apt.referenceNumber} → ${labels[status] || status}.`);
+    } else if (status === 'completed') {
+      this.showToast(`⚠️ Cannot mark future appointments as Completed.`);
     }
+  }
+
+  // Checkout & Mid-Service Add-on Modal Handlers
+  openCheckoutModal(apt: AdminAppointment): void {
+    if (this.isFutureDate(apt.date)) {
+      this.showToast(`⚠️ Cannot complete future appointments.`);
+      return;
+    }
+    this.checkoutAppointment.set(apt);
+    const currentServices = apt.services && apt.services.length > 0
+      ? apt.services.map(s => ({ ...s }))
+      : [{
+          id: apt.service.id,
+          name: apt.service.name,
+          durationMinutes: apt.service.durationMinutes,
+          price: apt.totalPrice ?? apt.service.price,
+          categoryName: apt.service.categoryName
+        }];
+    this.checkoutServices.set(currentServices);
+    this.checkoutDiscount.set(apt.discountAmount || 0);
+    this.checkoutDiscountNote.set('');
+    this.checkoutPaymentMethod.set(apt.paymentMethod || 'cash');
+    this.checkoutTip.set(apt.tipAmount || 0);
+    this.checkoutIncludeGst.set((apt.gstAmount || 0) > 0);
+    this.showCheckoutExtras.set(false);
+  }
+
+  closeCheckoutModal(): void {
+    this.checkoutAppointment.set(null);
+  }
+
+  addServiceToCheckout(serviceId: string): void {
+    if (!serviceId) return;
+    const found = this.servicesList().find(s => s.id === serviceId);
+    if (!found) return;
+    this.checkoutServices.update(list => [
+      ...list,
+      {
+        id: found.id,
+        name: found.name,
+        durationMinutes: found.duration_minutes,
+        price: found.price,
+        categoryName: found.category_name
+      }
+    ]);
+  }
+
+  removeServiceFromCheckout(index: number): void {
+    if (this.checkoutServices().length <= 1) return;
+    this.checkoutServices.update(list => list.filter((_, i) => i !== index));
+  }
+
+  onCheckoutDiscountChange(event: Event): void {
+    const val = parseFloat((event.target as HTMLInputElement).value);
+    this.checkoutDiscount.set(isNaN(val) || val < 0 ? 0 : val);
+  }
+
+  onCheckoutDiscountNoteChange(event: Event): void {
+    this.checkoutDiscountNote.set((event.target as HTMLInputElement).value);
+  }
+
+  onCheckoutTipChange(event: Event): void {
+    const val = parseFloat((event.target as HTMLInputElement).value);
+    this.checkoutTip.set(isNaN(val) || val < 0 ? 0 : val);
+  }
+
+  onCheckoutGstToggle(event: Event): void {
+    this.checkoutIncludeGst.set((event.target as HTMLInputElement).checked);
+  }
+
+  async submitCheckout(apt: AdminAppointment): Promise<void> {
+    const res = await this.adminService.completeAppointmentCheckout(apt.id, {
+      services: this.checkoutServices(),
+      discountAmount: this.checkoutDiscount(),
+      discountNote: this.checkoutDiscountNote(),
+      paymentMethod: this.checkoutPaymentMethod(),
+      tipAmount: this.checkoutTip(),
+      includeGst: this.checkoutIncludeGst()
+    });
+
+    if (res.success) {
+      await this.refreshData();
+      this.showToast(`✓ Completed ${apt.customer.name} — ₹${this.checkoutGrandTotal()} (${this.checkoutPaymentMethod().toUpperCase()})`);
+      this.closeCheckoutModal();
+    } else {
+      this.showToast(`⚠️ ${res.error || 'Could not complete checkout.'}`);
+    }
+  }
+
+  /** Returns true if the appointment date is strictly in the future (after today) */
+  isFutureDate(date: string): boolean {
+    const today = new Date().toISOString().split('T')[0];
+    return date > today;
+  }
+
+  /** Returns true if the appointment date is today */
+  isToday(date: string): boolean {
+    const today = new Date().toISOString().split('T')[0];
+    return date === today;
   }
 
   private showToast(msg: string): void {

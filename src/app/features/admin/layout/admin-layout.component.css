@@ -171,6 +171,15 @@
   display: none; /* Chrome, Safari, Edge */
 }
 
+.nav-group-divider {
+  width: 1px;
+  height: 20px;
+  background: rgba(28, 25, 23, 0.14);
+  margin: 0 4px;
+  align-self: center;
+  flex-shrink: 0;
+}
+
 .admin-links a {
   display: inline-flex;
   align-items: center;

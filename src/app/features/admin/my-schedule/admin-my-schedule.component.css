@@ -1,0 +1,383 @@
+.schedule-container {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.schedule-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 16px;
+  border-bottom: 1px solid var(--color-border-subtle);
+  padding-bottom: 18px;
+}
+
+.schedule-title {
+  font-size: 2rem;
+  color: var(--color-light);
+  margin-bottom: 4px;
+}
+
+.schedule-subtitle {
+  font-size: 0.9rem;
+  color: var(--color-muted);
+}
+
+.schedule-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.scope-pills,
+.date-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #f4f0e8;
+  padding: 4px;
+  border-radius: 8px;
+}
+
+.pill-btn {
+  border: none;
+  background: transparent;
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-muted);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.pill-btn.active {
+  background: #ffffff;
+  color: #8c621d;
+  box-shadow: 0 1px 3px rgba(28, 25, 23, 0.1);
+}
+
+.date-input-sm {
+  width: auto;
+  padding: 4px 8px;
+  font-size: 0.8rem;
+  min-height: 30px;
+}
+
+.schedule-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 24px;
+  align-items: start;
+}
+
+@media (min-width: 960px) {
+  .schedule-grid {
+    grid-template-columns: 380px 1fr;
+  }
+}
+
+/* Salon Day Clock Card */
+.clock-card {
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  background: #ffffff;
+  border: 1px solid rgba(181, 136, 64, 0.25);
+}
+
+.clock-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.clock-badge {
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #8c621d;
+}
+
+.clock-live-time {
+  font-family: var(--font-heading);
+  font-weight: 800;
+  font-size: 0.95rem;
+  color: var(--color-light);
+}
+
+.dial-wrapper {
+  position: relative;
+  width: 100%;
+  max-width: 300px;
+  margin: 0 auto;
+}
+
+.day-clock-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.clock-arc {
+  cursor: pointer;
+  transition: stroke-width 0.15s ease, opacity 0.15s ease;
+}
+
+.clock-arc:hover {
+  opacity: 0.85;
+}
+
+.dial-hour-label {
+  font-size: 9.5px;
+  fill: #78716c;
+  font-weight: 600;
+}
+
+.dial-center-readout {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 0 76px;
+  pointer-events: none;
+}
+
+.dial-eyebrow {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--color-gold-light);
+  text-transform: uppercase;
+}
+
+.dial-main {
+  font-family: var(--font-heading);
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--color-light);
+  line-height: 1.15;
+  margin: 2px 0;
+}
+
+.dial-sub {
+  font-size: 0.72rem;
+  color: var(--color-muted);
+  line-height: 1.2;
+}
+
+.clock-legend {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 0.74rem;
+  color: var(--color-muted);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.dot-booked { background: #b58840; }
+.dot-checkin { background: #3b82f6; }
+.dot-inprogress { background: #7c3aed; }
+.dot-completed { background: #22c55e; }
+
+.clock-stats-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.c-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 2px;
+}
+
+.c-stat span {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.c-stat strong {
+  font-family: var(--font-heading);
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--color-light);
+}
+
+/* Timeline Card */
+.timeline-card {
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.timeline-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.timeline-heading {
+  font-size: 1.25rem;
+  color: var(--color-light);
+  margin: 0;
+}
+
+.view-link {
+  color: var(--color-gold-light);
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.timeline-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.gap-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 0;
+}
+
+.gap-pill {
+  font-size: 0.74rem;
+  color: #15803d;
+  background: rgba(21, 128, 61, 0.08);
+  border: 1px dashed rgba(21, 128, 61, 0.3);
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-weight: 600;
+}
+
+.timeline-slot-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: #fbfaf8;
+  border: 1px solid rgba(28, 25, 23, 0.08);
+  border-left: 4px solid #b58840;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  flex-wrap: wrap;
+}
+
+.timeline-slot-card.highlighted {
+  box-shadow: 0 4px 14px rgba(181, 136, 64, 0.18);
+  background: #ffffff;
+}
+
+.timeline-slot-card.slot-checked_in { border-left-color: #3b82f6; }
+.timeline-slot-card.slot-in_progress { border-left-color: #7c3aed; background: rgba(124, 58, 237, 0.03); }
+.timeline-slot-card.slot-completed { border-left-color: #22c55e; opacity: 0.8; }
+
+.slot-time-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 74px;
+}
+
+.slot-time-col strong {
+  font-size: 0.92rem;
+  color: var(--color-gold-light);
+}
+
+.slot-time-col span {
+  font-size: 0.74rem;
+  color: var(--color-muted);
+}
+
+.slot-main-col {
+  flex: 1;
+  min-width: 180px;
+}
+
+.slot-top-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.slot-client {
+  font-size: 0.98rem;
+  color: var(--color-light);
+}
+
+.slot-status-tag {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: rgba(181, 136, 64, 0.14);
+  color: #8c621d;
+}
+
+.slot-status-tag.tag-checked_in { background: rgba(59, 130, 246, 0.12); color: #1d4ed8; }
+.slot-status-tag.tag-in_progress { background: rgba(124, 58, 237, 0.12); color: #6d28d9; }
+.slot-status-tag.tag-completed { background: rgba(21, 128, 61, 0.12); color: #15803d; }
+
+.slot-service {
+  font-size: 0.84rem;
+  color: #57534e;
+  margin-top: 2px;
+}
+
+.slot-meta {
+  font-size: 0.75rem;
+  color: var(--color-muted);
+  margin-top: 2px;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.slot-actions-col {
+  display: flex;
+  gap: 6px;
+}
+
+.empty-schedule {
+  text-align: center;
+  padding: 40px 16px;
+  color: var(--color-muted);
+}
+
+.empty-icon {
+  font-size: 2.2rem;
+  display: block;
+  margin-bottom: 8px;
+}

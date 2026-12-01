@@ -423,6 +423,110 @@ describe('AdminService (Staff vs Superadmin Strict Data Isolation)', () => {
       expect(unassignedSuccess).toBe(false);
     });
 
+    it('should allow transitioning through checked_in and in_progress states', async () => {
+      const rahulAppointments = await service.getAppointments();
+      const bookedApt = rahulAppointments.find(a => a.status === 'booked');
+      expect(bookedApt).toBeDefined();
+
+      // Check In
+      const checkinRes = await service.updateAppointmentStatus(bookedApt!.id, 'checked_in');
+      expect(checkinRes).toBe(true);
+
+      let refreshed = await service.getAppointments();
+      expect(refreshed.find(a => a.id === bookedApt!.id)?.status).toBe('checked_in');
+
+      // In Progress
+      const inProgressRes = await service.updateAppointmentStatus(bookedApt!.id, 'in_progress');
+      expect(inProgressRes).toBe(true);
+
+      refreshed = await service.getAppointments();
+      expect(refreshed.find(a => a.id === bookedApt!.id)?.status).toBe('in_progress');
+    });
+
+    it('should REJECT marking future-dated appointment as completed', async () => {
+      // Create a future appointment assigned to Rahul
+      const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+      const futureApt = await service.createManualAppointment({
+        customerName: 'Future Client',
+        customerPhone: '9826000000',
+        date: tomorrow,
+        startTime: '14:00',
+        staffId: 'staff-rahul',
+        bookingSource: 'walk_in'
+      });
+
+      const res = await service.updateAppointmentStatus(futureApt.id, 'completed');
+      expect(res).toBe(false);
+
+      const refreshed = await service.getAppointments();
+      const found = refreshed.find(a => a.id === futureApt.id);
+      expect(found?.status).not.toBe('completed');
+    });
+
+    it('should complete checkout with mid-service add-on, net-of-discount commission base, GST, and tip', async () => {
+      const rahulAppointments = await service.getAppointments();
+      const bookedApt = rahulAppointments.find(a => a.status === 'booked')!;
+
+      const res = await service.completeAppointmentCheckout(bookedApt.id, {
+        services: [
+          { id: 'srv-haircut', name: 'Haircut', durationMinutes: 30, price: 400 },
+          { id: 'srv-shave', name: 'Shave', durationMinutes: 20, price: 200 }
+        ],
+        discountAmount: 100,
+        discountNote: 'Loyalty discount',
+        paymentMethod: 'upi',
+        tipAmount: 50,
+        includeGst: true
+      });
+
+      expect(res.success).toBe(true);
+      expect(res.appointment?.status).toBe('completed');
+      expect(res.appointment?.grossAmount).toBe(600);
+      expect(res.appointment?.discountAmount).toBe(100);
+      expect(res.appointment?.netRevenue).toBe(500);
+      expect(res.appointment?.gstAmount).toBe(90); // 18% of 500
+      expect(res.appointment?.totalPrice).toBe(590); // 500 + 90
+      expect(res.appointment?.tipAmount).toBe(50);
+      expect(res.appointment?.paymentMethod).toBe('upi');
+    });
+
+    it('should REJECT checkout completion for future-dated appointments', async () => {
+      const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+      const futureApt = await service.createManualAppointment({
+        customerName: 'Future Checkout Client',
+        customerPhone: '9826000001',
+        date: tomorrow,
+        startTime: '15:00',
+        staffId: 'staff-rahul',
+        bookingSource: 'walk_in'
+      });
+
+      const res = await service.completeAppointmentCheckout(futureApt.id, {
+        services: [{ id: 'srv-haircut', name: 'Haircut', durationMinutes: 30, price: 400 }],
+        paymentMethod: 'cash'
+      });
+
+      expect(res.success).toBe(false);
+      expect(res.error).toContain('future');
+    });
+
+    it('should scope Customer CRM profiles strictly to staff-assigned clients and persist preference notes', async () => {
+      const profiles = await service.getCustomerCrmProfiles();
+      // Rahul should only see clients assigned to him, never Amit-only or unassigned clients
+      expect(profiles.length).toBeGreaterThan(0);
+      const hasOnlyRahul = profiles.every(p =>
+        p.appointments.every(a => a.assignedStaff.some(s => s.id === 'staff-rahul'))
+      );
+      expect(hasOnlyRahul).toBe(true);
+
+      const targetPhone = profiles[0].phone;
+      service.saveCustomerPreferenceNotes(targetPhone, 'Low skin fade, black coffee');
+      expect(service.getCustomerPreferenceNotes(targetPhone)).toBe('Low skin fade, black coffee');
+
+      const refreshedProfiles = await service.getCustomerCrmProfiles();
+      expect(refreshedProfiles.find(p => p.phone === targetPhone)?.preferenceNotes).toBe('Low skin fade, black coffee');
+    });
+
     it('should reject staff attempts to assign staff, but allow staff to book walk-in/phone clients marked for owner review', async () => {
       const staffList = await service.getStaffMembers();
       const amit = staffList.find(s => s.id === 'staff-amit')!;

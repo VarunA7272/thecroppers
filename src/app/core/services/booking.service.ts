@@ -388,16 +388,22 @@ export class BookingService {
         // 1. Ensure or find customer record
         let customerId: string | null = null;
         try {
-          const { data: existingCust } = await this.supabase.clientInstance
+          const { data: existingList, error: lookupErr } = await this.supabase.clientInstance
             .from('customers')
-            .select('id')
+            .select('id, name, full_name')
             .eq('phone', payload.customerPhone)
-            .maybeSingle();
+            .limit(1);
 
-          if (existingCust?.id) {
-            customerId = existingCust.id;
+          if (!lookupErr && existingList && existingList.length > 0) {
+            customerId = existingList[0].id;
+            if (payload.customerName) {
+              await this.supabase.clientInstance
+                .from('customers')
+                .update({ name: payload.customerName, full_name: payload.customerName })
+                .eq('id', customerId);
+            }
           } else {
-            const { data: newCust, error: custErr } = await this.supabase.clientInstance
+            let { data: newCust, error: custErr } = await this.supabase.clientInstance
               .from('customers')
               .insert({
                 salon_id: this.salonId,
@@ -406,10 +412,26 @@ export class BookingService {
                 phone: payload.customerPhone
               })
               .select('id')
-              .maybeSingle();
+              .limit(1);
 
-            if (!custErr && newCust?.id) {
-              customerId = newCust.id;
+            if (custErr) {
+              console.warn('[BookingService] Primary customer insert failed, retrying minimal payload:', custErr);
+              const retryRes = await this.supabase.clientInstance
+                .from('customers')
+                .insert({
+                  name: payload.customerName,
+                  phone: payload.customerPhone
+                })
+                .select('id')
+                .limit(1);
+              newCust = retryRes.data;
+              custErr = retryRes.error;
+            }
+
+            if (!custErr && newCust && newCust.length > 0) {
+              customerId = newCust[0].id;
+            } else if (custErr) {
+              console.error('[BookingService] Customer insert error:', custErr);
             }
           }
         } catch (custErr) {
@@ -432,7 +454,7 @@ export class BookingService {
           status: 'booked',
           reference_number: refNumber,
           owner_approval_status: 'approved',
-          notes: `Services: ${combinedName}`
+          notes: `Client: ${payload.customerName} (${payload.customerPhone}) | Services: ${combinedName}`
         };
 
         if (customerId) {

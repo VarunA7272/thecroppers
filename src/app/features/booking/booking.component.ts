@@ -287,6 +287,14 @@ import { FormattedSlot } from '../../core/models/slot.model';
                   <span class="step-badge">Step 2 of 5</span>
                   <h2 class="step-title">Select Preferred Date</h2>
                   <p class="step-desc">The salon operates 7 days a week in Jabalpur. Same-day bookings accepted based on availability.</p>
+                  <div class="selected-step2-strip" style="margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px;">
+                    <span style="font-size: 0.85rem; color: var(--color-muted);">
+                      Selected: <strong>{{ bookingService.selectedServiceNames() }}</strong> ({{ bookingService.totalDuration() }}m • ₹{{ bookingService.totalPrice() }})
+                    </span>
+                    <button type="button" class="btn btn-outline btn-sm" (click)="goToStep(1)">
+                      + Add More Treatments
+                    </button>
+                  </div>
                 </div>
 
                 <div class="date-selector-wrapper">

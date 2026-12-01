@@ -60,6 +60,11 @@ import { StaffMember } from '../../../core/models/admin.model';
                 </svg>
                 <span>{{ staff.phone || 'No phone recorded' }}</span>
               </div>
+              @if (staff.email) {
+                <div class="staff-phone" style="margin-top: 4px;">
+                  <span>✉️ {{ staff.email }}</span>
+                </div>
+              }
             </div>
 
             <div class="card-actions">
@@ -91,7 +96,7 @@ import { StaffMember } from '../../../core/models/admin.model';
                   id="staffName" 
                   formControlName="name" 
                   class="form-control" 
-                  placeholder="e.g. Rahul Sharma">
+                  placeholder="e.g. Shruti Verma">
               </div>
 
               <div class="form-group">
@@ -140,15 +145,95 @@ import { StaffMember } from '../../../core/models/admin.model';
                 </select>
               </div>
 
-              <div class="form-group">
-                <label class="form-label" for="staffPhone">Contact Phone</label>
-                <input 
-                  type="tel" 
-                  id="staffPhone" 
-                  formControlName="phone" 
-                  class="form-control" 
-                  placeholder="+91 98765 43210">
+              <div class="form-row">
+                <div class="form-group col-half">
+                  <label class="form-label" for="staffEmail">Login Email</label>
+                  <input
+                    type="email"
+                    id="staffEmail"
+                    formControlName="email"
+                    class="form-control"
+                    placeholder="shruti@thecroppers.in">
+                </div>
+                <div class="form-group col-half">
+                  <label class="form-label" for="staffPhone">Contact Phone</label>
+                  <input 
+                    type="tel" 
+                    id="staffPhone" 
+                    formControlName="phone" 
+                    class="form-control" 
+                    placeholder="+91 98765 43210">
+                </div>
               </div>
+
+              @if (!editingStaff()) {
+                <div class="form-row">
+                  <div class="form-group col-half">
+                    <label class="form-label" for="staffPassword">Login Password (Optional — min 6 chars)</label>
+                    <div class="password-input-wrap">
+                      <input
+                        [type]="showPassword() ? 'text' : 'password'"
+                        id="staffPassword"
+                        formControlName="password"
+                        class="form-control"
+                        placeholder="Set password to create login">
+                      <button
+                        type="button"
+                        class="toggle-password-btn"
+                        (click)="showPassword.set(!showPassword())"
+                        [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+                        [title]="showPassword() ? 'Hide password' : 'Show password'">
+                        @if (showPassword()) {
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                            <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+                            <line x1="1" y1="1" x2="23" y2="23"/>
+                          </svg>
+                        } @else {
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                            <circle cx="12" cy="12" r="3"/>
+                          </svg>
+                        }
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="form-group col-half">
+                    <label class="form-label" for="staffConfirmPassword">Confirm Password</label>
+                    <div class="password-input-wrap">
+                      <input
+                        [type]="showConfirmPassword() ? 'text' : 'password'"
+                        id="staffConfirmPassword"
+                        formControlName="confirmPassword"
+                        class="form-control"
+                        placeholder="Re-enter password">
+                      <button
+                        type="button"
+                        class="toggle-password-btn"
+                        (click)="showConfirmPassword.set(!showConfirmPassword())"
+                        [attr.aria-label]="showConfirmPassword() ? 'Hide confirm password' : 'Show confirm password'"
+                        [title]="showConfirmPassword() ? 'Hide confirm password' : 'Show confirm password'">
+                        @if (showConfirmPassword()) {
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                            <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+                            <line x1="1" y1="1" x2="23" y2="23"/>
+                          </svg>
+                        } @else {
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                            <circle cx="12" cy="12" r="3"/>
+                          </svg>
+                        }
+                      </button>
+                    </div>
+                    @if (staffForm.hasError('passwordMismatch') && (staffForm.get('confirmPassword')?.dirty || staffForm.get('confirmPassword')?.touched)) {
+                      <span class="field-error-hint">Passwords do not match</span>
+                    }
+                  </div>
+                </div>
+              }
 
               <div class="form-group checkbox-group">
                 <label class="checkbox-label">
@@ -201,16 +286,32 @@ export class AdminStaffComponent implements OnInit {
   readonly editingStaff = signal<StaffMember | null>(null);
   readonly deletingStaff = signal<StaffMember | null>(null);
   readonly toastMessage = signal<string | null>(null);
+  readonly showPassword = signal<boolean>(false);
+  readonly showConfirmPassword = signal<boolean>(false);
 
-  staffForm: FormGroup = this.fb.group({
-    name: ['', [Validators.required, Validators.minLength(2)]],
-    role: ['', [Validators.required]],
-    specialization: ['hair', [Validators.required]],
-    phone: [''],
-    is_active: [true],
-    base_salary: [22000, [Validators.required, Validators.min(0)]],
-    incentive_percentage: [15, [Validators.required, Validators.min(0), Validators.max(100)]]
-  });
+  staffForm: FormGroup = this.fb.group(
+    {
+      name: ['', [Validators.required, Validators.minLength(2)]],
+      role: ['', [Validators.required]],
+      specialization: ['hair', [Validators.required]],
+      email: ['', [Validators.email]],
+      password: ['', [Validators.minLength(6)]],
+      confirmPassword: [''],
+      phone: [''],
+      is_active: [true],
+      base_salary: [22000, [Validators.required, Validators.min(0)]],
+      incentive_percentage: [15, [Validators.required, Validators.min(0), Validators.max(100)]]
+    },
+    { validators: (group: FormGroup) => this.validatePasswordsMatch(group) }
+  );
+
+  private validatePasswordsMatch(group: FormGroup): { passwordMismatch: true } | null {
+    if (this.editingStaff()) return null;
+    const password = group.get('password')?.value || '';
+    const confirmPassword = group.get('confirmPassword')?.value || '';
+    if (!password && !confirmPassword) return null;
+    return password === confirmPassword ? null : { passwordMismatch: true };
+  }
 
   async ngOnInit(): Promise<void> {
     await this.loadStaff();
@@ -223,10 +324,15 @@ export class AdminStaffComponent implements OnInit {
 
   openAddModal(): void {
     this.editingStaff.set(null);
+    this.showPassword.set(false);
+    this.showConfirmPassword.set(false);
     this.staffForm.reset({
       name: '',
       role: '',
       specialization: 'hair',
+      email: '',
+      password: '',
+      confirmPassword: '',
       phone: '',
       is_active: true,
       base_salary: 22000,
@@ -237,10 +343,15 @@ export class AdminStaffComponent implements OnInit {
 
   openEditModal(staff: StaffMember): void {
     this.editingStaff.set(staff);
+    this.showPassword.set(false);
+    this.showConfirmPassword.set(false);
     this.staffForm.patchValue({
       name: staff.name,
       role: staff.role,
       specialization: staff.specialization,
+      email: staff.email || '',
+      password: '',
+      confirmPassword: '',
       phone: staff.phone || '',
       is_active: staff.is_active,
       base_salary: staff.base_salary ?? 22000,
@@ -261,11 +372,17 @@ export class AdminStaffComponent implements OnInit {
     const editing = this.editingStaff();
 
     if (editing) {
-      await this.adminService.updateStaff(editing.id, val);
+      const { password, confirmPassword, ...updatePayload } = val;
+      await this.adminService.updateStaff(editing.id, updatePayload);
       this.showToast(`Updated staff profile for ${val.name}.`);
     } else {
-      await this.adminService.addStaff(val);
-      this.showToast(`Added new staff member ${val.name}.`);
+      const { confirmPassword, ...addPayload } = val;
+      const created = await this.adminService.addStaff(addPayload);
+      this.showToast(
+        created.authNote
+          ? `Added ${val.name}. ${created.authNote}`
+          : `Added new staff member ${val.name}.`
+      );
     }
 
     await this.loadStaff();

@@ -55,9 +55,19 @@ export const routes: Routes = [
         title: 'Dashboard | The Croppers Admin'
       },
       {
+        path: 'my-schedule',
+        loadComponent: () => import('./features/admin/my-schedule/admin-my-schedule.component').then(m => m.AdminMyScheduleComponent),
+        title: 'My Schedule | The Croppers Admin'
+      },
+      {
         path: 'appointments',
         loadComponent: () => import('./features/admin/appointments/admin-appointments.component').then(m => m.AdminAppointmentsComponent),
         title: 'Manage Appointments | The Croppers Admin'
+      },
+      {
+        path: 'customers',
+        loadComponent: () => import('./features/admin/customers/admin-customers.component').then(m => m.AdminCustomersComponent),
+        title: 'Customer CRM | The Croppers Admin'
       },
       // Superadmin Only Routes
       {

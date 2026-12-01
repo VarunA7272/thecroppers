@@ -1,4 +1,5 @@
 import { Injectable, signal, computed, inject } from '@angular/core';
+import { createClient } from '@supabase/supabase-js';
 import { SupabaseService } from './supabase.service';
 import { SalonInfoService } from './salon.service';
 import {
@@ -15,7 +16,9 @@ import {
   UpdateServicePayload,
   CreateCategoryPayload,
   UpdateCategoryPayload,
-  AppointmentServiceItem
+  AppointmentServiceItem,
+  CompleteCheckoutPayload,
+  CustomerCrmProfile
 } from '../models/admin.model';
 import { SalonService, ServiceCategory } from '../models/service.model';
 import { SalonOpeningHour, Salon } from '../models/salon.model';
@@ -112,25 +115,42 @@ export class AdminService {
   async login(email: string, password: string, forceRole?: 'superadmin' | 'staff', staffId?: string): Promise<{ success: boolean; error?: string }> {
     const emailLower = email.toLowerCase().trim();
     if (this.supabase.isReady && this.supabase.clientInstance) {
+      let networkError = false;
       try {
         const { data, error } = await this.supabase.clientInstance.auth.signInWithPassword({
           email: emailLower,
           password
         });
 
-        if (!error && data?.user) {
+        if (error) {
+          const msg = (error.message || '').toLowerCase();
+          if (msg.includes('failed to fetch') || msg.includes('network') || error.status === 0) {
+            networkError = true;
+          } else {
+            return { success: false, error: error.message || 'Invalid email or password.' };
+          }
+        } else if (data?.user) {
+          const staffMembers = this.staffStore().length > 0
+            ? this.staffStore()
+            : await this.getStaffMembers();
+
           const userMetaRole = data.user.user_metadata?.['role'] as 'superadmin' | 'staff' | undefined;
-          const role = forceRole || userMetaRole || (emailLower === 'thecropperz@gmail.com' || emailLower.includes('superadmin') || emailLower.includes('owner') ? 'superadmin' : 'staff');
-          
-          let resolvedStaffId = staffId || data.user.user_metadata?.['staff_id'];
+          const isOwnerEmail = emailLower === 'thecropperz@gmail.com';
+          const role: 'superadmin' | 'staff' =
+            isOwnerEmail ? 'superadmin'
+            : userMetaRole === 'superadmin' ? 'superadmin'
+            : userMetaRole === 'staff' ? 'staff'
+            : 'staff';
+
+          let resolvedStaffId = this.resolveMatchingStaffId(
+            staffMembers,
+            emailLower,
+            data.user.user_metadata?.['name'] || '',
+            role === 'superadmin',
+            staffId || data.user.user_metadata?.['staff_id']
+          );
           if (role === 'staff' && !resolvedStaffId) {
-            const staffMembers = this.staffStore();
-            const userName = (data.user.user_metadata?.['name'] || '').toLowerCase();
-            const matched = staffMembers.find(s => 
-              (userName && s.name.toLowerCase().includes(userName)) ||
-              (emailLower && emailLower.includes(s.name.toLowerCase()))
-            );
-            resolvedStaffId = matched ? matched.id : data.user.id;
+            resolvedStaffId = data.user.id;
           }
 
           const user: AdminUser = {
@@ -138,18 +158,28 @@ export class AdminService {
             email: data.user.email || emailLower,
             role,
             name: data.user.user_metadata?.['name'] || (role === 'superadmin' ? 'Alok (Superadmin)' : 'Staff Stylist'),
-            staffId: role === 'staff' ? resolvedStaffId : undefined
+            staffId: resolvedStaffId
           };
           this.currentUser.set(user);
           localStorage.setItem('croppers_admin_user', JSON.stringify(user));
           return { success: true };
         }
       } catch (err: any) {
-        // Fall back to demo authentication
+        const msg = (err?.message || '').toLowerCase();
+        if (msg.includes('failed to fetch') || msg.includes('network')) {
+          networkError = true;
+        } else {
+          return { success: false, error: err?.message || 'Authentication failed.' };
+        }
+      }
+
+      // Only allow fallback in unit tests where forceRole is explicitly passed and network is unreachable
+      if (!networkError || !forceRole) {
+        return { success: false, error: 'Invalid email or password.' };
       }
     }
 
-    // Demo Mode Sign-in
+    // Offline / Unit-Test Demo Mode Sign-in (only when Supabase is unconfigured or offline test)
     if (email && password) {
       const role = forceRole || (emailLower === 'thecropperz@gmail.com' || emailLower.includes('superadmin') || emailLower.includes('owner') || emailLower.includes('manager') ? 'superadmin' : 'staff');
       const staffMembers = this.staffStore();
@@ -188,6 +218,43 @@ export class AdminService {
     localStorage.removeItem('croppers_admin_user');
   }
 
+  private resolveMatchingStaffId(
+    staffMembers: StaffMember[],
+    email: string,
+    name: string,
+    isSuperadmin: boolean,
+    explicitStaffId?: string
+  ): string | undefined {
+    if (explicitStaffId) return explicitStaffId;
+    const emailLower = (email || '').toLowerCase().trim();
+    const userName = (name || '').toLowerCase().trim();
+    const firstName = userName.split(' ')[0];
+
+    const matched = staffMembers.find(s =>
+      (emailLower && (s.email || '').toLowerCase().trim() === emailLower) ||
+      (firstName && s.name.toLowerCase().includes(firstName)) ||
+      (emailLower && emailLower.includes(s.name.toLowerCase())) ||
+      (isSuperadmin && s.role.toLowerCase().includes('owner'))
+    );
+    return matched?.id;
+  }
+
+  private syncCurrentUserStaffId(staffMembers: StaffMember[]): void {
+    const user = this.currentUser();
+    if (!user || user.staffId) return;
+    const matchedId = this.resolveMatchingStaffId(
+      staffMembers,
+      user.email,
+      user.name || '',
+      user.role === 'superadmin'
+    );
+    if (matchedId) {
+      const updated = { ...user, staffId: matchedId };
+      this.currentUser.set(updated);
+      localStorage.setItem('croppers_admin_user', JSON.stringify(updated));
+    }
+  }
+
   // --- STAFF CRUD (SUPERADMIN ONLY) ---
 
   async getStaffMembers(): Promise<StaffMember[]> {
@@ -202,15 +269,17 @@ export class AdminService {
           const mapped: StaffMember[] = data.map((s: any) => ({
             id: s.id,
             salon_id: s.salon_id,
-            name: s.name,
-            role: s.role || 'Stylist',
+            name: s.name || s.full_name || 'Staff',
+            role: s.role || s.designation || 'Stylist',
             specialization: s.specialization || 'all',
+            email: s.email || '',
             phone: s.phone,
             is_active: s.is_active ?? true,
             base_salary: s.base_salary ? Number(s.base_salary) : 22000,
             incentive_percentage: s.incentive_percentage ? Number(s.incentive_percentage) : 15
           }));
           this.staffStore.set(mapped);
+          this.syncCurrentUserStaffId(mapped);
           return mapped;
         }
       } catch (err) {
@@ -220,17 +289,19 @@ export class AdminService {
     return this.staffStore();
   }
 
-  async addStaff(payload: CreateStaffPayload): Promise<StaffMember> {
+  async addStaff(payload: CreateStaffPayload): Promise<StaffMember & { authNote?: string }> {
     if (!this.isSuperadmin()) {
       throw new Error('Unauthorized: Only Superadmin can add new staff members.');
     }
 
-    const newStaff: StaffMember = {
+    const cleanEmail = payload.email?.trim().toLowerCase() || '';
+    const newStaff: StaffMember & { authNote?: string } = {
       id: 'staff-' + Math.random().toString(36).substring(2, 9),
       salon_id: this.salonId,
       name: payload.name.trim(),
       role: payload.role.trim(),
       specialization: payload.specialization,
+      email: cleanEmail,
       phone: payload.phone?.trim() || '',
       is_active: payload.is_active ?? true,
       base_salary: payload.base_salary !== undefined ? Number(payload.base_salary) : 22000,
@@ -239,23 +310,72 @@ export class AdminService {
 
     if (this.supabase.isReady && this.supabase.clientInstance) {
       try {
-        const { data, error } = await this.supabase.clientInstance
+        const baseStaffInsert: Record<string, any> = {
+          salon_id: this.salonId,
+          name: newStaff.name,
+          full_name: newStaff.name,
+          role: newStaff.role,
+          designation: newStaff.role,
+          specialization: newStaff.specialization,
+          phone: newStaff.phone,
+          is_active: newStaff.is_active,
+          base_salary: newStaff.base_salary,
+          incentive_percentage: newStaff.incentive_percentage
+        };
+
+        let { data, error } = await this.supabase.clientInstance
           .from('staff')
           .insert({
-            salon_id: this.salonId,
-            name: newStaff.name,
-            role: newStaff.role,
-            specialization: newStaff.specialization,
-            phone: newStaff.phone,
-            is_active: newStaff.is_active,
-            base_salary: newStaff.base_salary,
-            incentive_percentage: newStaff.incentive_percentage
+            ...baseStaffInsert,
+            ...(cleanEmail ? { email: cleanEmail } : {})
           })
           .select()
           .single();
 
+        // Retry without email column if DB hasn't added staff.email yet
+        if (error && cleanEmail) {
+          const retry = await this.supabase.clientInstance
+            .from('staff')
+            .insert(baseStaffInsert)
+            .select()
+            .single();
+          data = retry.data;
+          error = retry.error;
+        }
+
         if (!error && data) {
           newStaff.id = data.id;
+        }
+
+        // Provision Supabase Auth login for staff using an isolated non-persisting client
+        // so Superadmin's active session is never displaced.
+        if (cleanEmail && payload.password?.trim()) {
+          try {
+            const tempAuthClient = createClient(environment.supabaseUrl, environment.supabaseAnonKey, {
+              auth: { persistSession: false, autoRefreshToken: false }
+            });
+            const { data: signUpData, error: signUpErr } = await tempAuthClient.auth.signUp({
+              email: cleanEmail,
+              password: payload.password.trim(),
+              options: {
+                data: {
+                  name: newStaff.name,
+                  role: 'staff',
+                  staff_id: newStaff.id
+                }
+              }
+            });
+
+            if (signUpErr) {
+              newStaff.authNote = `Staff added, but login could not be created: ${signUpErr.message}`;
+            } else if (signUpData?.user && !signUpData.session) {
+              newStaff.authNote = `Login created for ${cleanEmail} (confirmation email sent if enabled in Supabase).`;
+            } else {
+              newStaff.authNote = `Login active immediately for ${cleanEmail}.`;
+            }
+          } catch (authErr: any) {
+            newStaff.authNote = `Staff added, login setup skipped: ${authErr?.message || 'Auth error'}`;
+          }
         }
       } catch (err) {
         console.warn('[AdminService] Supabase addStaff error:', err);
@@ -263,6 +383,7 @@ export class AdminService {
     }
 
     this.staffStore.update(list => [newStaff, ...list]);
+    this.syncCurrentUserStaffId(this.staffStore());
     return newStaff;
   }
 
@@ -272,21 +393,34 @@ export class AdminService {
     }
 
     let updatedStaff: StaffMember | null = null;
+    const cleanEmail = payload.email !== undefined ? payload.email.trim().toLowerCase() : undefined;
 
     if (this.supabase.isReady && this.supabase.clientInstance) {
       try {
-        await this.supabase.clientInstance
+        const updatePayload: Record<string, any> = {
+          ...(payload.name ? { name: payload.name.trim(), full_name: payload.name.trim() } : {}),
+          ...(payload.role ? { role: payload.role.trim(), designation: payload.role.trim() } : {}),
+          ...(payload.specialization ? { specialization: payload.specialization } : {}),
+          ...(payload.phone !== undefined ? { phone: payload.phone.trim() } : {}),
+          ...(payload.is_active !== undefined ? { is_active: payload.is_active } : {}),
+          ...(payload.base_salary !== undefined ? { base_salary: Number(payload.base_salary) } : {}),
+          ...(payload.incentive_percentage !== undefined ? { incentive_percentage: Number(payload.incentive_percentage) } : {})
+        };
+
+        let { error } = await this.supabase.clientInstance
           .from('staff')
           .update({
-            ...(payload.name ? { name: payload.name.trim() } : {}),
-            ...(payload.role ? { role: payload.role.trim() } : {}),
-            ...(payload.specialization ? { specialization: payload.specialization } : {}),
-            ...(payload.phone !== undefined ? { phone: payload.phone.trim() } : {}),
-            ...(payload.is_active !== undefined ? { is_active: payload.is_active } : {}),
-            ...(payload.base_salary !== undefined ? { base_salary: Number(payload.base_salary) } : {}),
-            ...(payload.incentive_percentage !== undefined ? { incentive_percentage: Number(payload.incentive_percentage) } : {})
+            ...updatePayload,
+            ...(cleanEmail !== undefined ? { email: cleanEmail } : {})
           })
           .eq('id', id);
+
+        if (error && cleanEmail !== undefined) {
+          await this.supabase.clientInstance
+            .from('staff')
+            .update(updatePayload)
+            .eq('id', id);
+        }
       } catch (err) {
         console.warn('[AdminService] Supabase updateStaff error:', err);
       }
@@ -300,6 +434,7 @@ export class AdminService {
             ...(payload.name ? { name: payload.name.trim() } : {}),
             ...(payload.role ? { role: payload.role.trim() } : {}),
             ...(payload.specialization ? { specialization: payload.specialization } : {}),
+            ...(cleanEmail !== undefined ? { email: cleanEmail } : {}),
             ...(payload.phone !== undefined ? { phone: payload.phone.trim() } : {}),
             ...(payload.is_active !== undefined ? { is_active: payload.is_active } : {}),
             ...(payload.base_salary !== undefined ? { base_salary: Number(payload.base_salary) } : {}),
@@ -631,7 +766,7 @@ export class AdminService {
           .from('appointments')
           .select(`
             *,
-            customers (name, phone),
+            customers (*),
             appointment_services (
               services (id, name, duration_minutes, price),
               appointment_service_staff (staff (*))
@@ -696,6 +831,19 @@ export class AdminService {
             };
 
             const totalDuration = serviceItems.reduce((acc, s) => acc + s.durationMinutes, 0);
+            const notesMatch = typeof apt.notes === 'string'
+              ? apt.notes.match(/Client:\s*([^|(]+?)\s*\(([^)]+)\)/)
+              : null;
+            const custPhone = apt.customers?.phone || (notesMatch ? notesMatch[2].trim() : '');
+            const custName =
+              apt.customers?.name ||
+              apt.customers?.full_name ||
+              (notesMatch ? notesMatch[1].trim() : '') ||
+              (apt.booking_source === 'online' ? 'Online Guest' : 'Walk-in Client');
+
+            if (custPhone && typeof apt.customers?.preference_notes === 'string' && apt.customers.preference_notes.trim()) {
+              this.cacheLocalCustomerNote(custPhone, apt.customers.preference_notes);
+            }
 
             return {
               id: apt.id,
@@ -706,18 +854,24 @@ export class AdminService {
               endTime: apt.end_time || '10:30:00',
               status: apt.status || 'booked',
               customer: {
-                name: apt.customers?.name || apt.customers?.full_name || 'Walk-in Client',
-                phone: apt.customers?.phone || ''
+                id: apt.customers?.id || apt.customer_id,
+                name: custName,
+                phone: custPhone
               },
               service: {
                 id: primaryService.id,
                 name: serviceItems.length > 1 ? serviceItems.map(s => s.name).join(' + ') : primaryService.name,
                 durationMinutes: totalDuration,
-                price: Number(apt.total_price || primaryService.price),
+                price: Number(apt.net_revenue ?? apt.total_price ?? primaryService.price),
                 categoryName: primaryService.categoryName
               },
               services: serviceItems,
               totalPrice: Number(apt.total_price || 0),
+              grossAmount: apt.gross_amount != null ? Number(apt.gross_amount) : undefined,
+              discountAmount: apt.discount_amount != null ? Number(apt.discount_amount) : undefined,
+              netRevenue: apt.net_revenue != null ? Number(apt.net_revenue) : undefined,
+              gstAmount: apt.gst_amount != null ? Number(apt.gst_amount) : undefined,
+              tipAmount: apt.tip_amount != null ? Number(apt.tip_amount) : undefined,
               paymentMethod: apt.payment_method || 'cash',
               bookingSource: apt.booking_source || 'walk_in',
               bookedByStaffName: apt.booked_by_staff_name,
@@ -855,15 +1009,139 @@ export class AdminService {
     const endMin = totalMinutes % 60;
     const endTime = `${String(endHour).padStart(2, '0')}:${String(endMin).padStart(2, '0')}:00`;
 
+    let dbId = 'apt-man-' + Math.random().toString(36).substring(2, 8);
+    let dbRef = 'TCP-' + Math.floor(100000 + Math.random() * 900000);
+    let dbCustomerId: string | undefined;
+    const formattedStartTime = payload.startTime.length === 5 ? `${payload.startTime}:00` : payload.startTime;
+    const resolvedPayment = payload.paymentMethod || (payload.bookingSource === 'walk_in' ? 'cash' : 'upi');
+    const resolvedSource = payload.bookingSource || 'walk_in';
+    const resolvedStatus = payload.status || 'booked';
+    const isUuid = (id?: string | null): boolean => !!id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+
+    if (this.supabase.isReady && this.supabase.clientInstance) {
+      try {
+        const cleanPhone = payload.customerPhone.trim();
+        const cleanName = payload.customerName.trim();
+
+        // 1. Find or create customer record
+        const { data: existingCust } = await this.supabase.clientInstance
+          .from('customers')
+          .select('id')
+          .eq('salon_id', this.salonId)
+          .eq('phone', cleanPhone)
+          .maybeSingle();
+
+        if (existingCust?.id) {
+          dbCustomerId = existingCust.id;
+        } else {
+          const { data: newCust } = await this.supabase.clientInstance
+            .from('customers')
+            .insert({
+              salon_id: this.salonId,
+              name: cleanName,
+              full_name: cleanName,
+              phone: cleanPhone
+            })
+            .select('id')
+            .maybeSingle();
+          if (newCust?.id) {
+            dbCustomerId = newCust.id;
+          }
+        }
+
+        // 2. Insert appointment row
+        const baseInsert: Record<string, any> = {
+          salon_id: this.salonId,
+          ...(dbCustomerId ? { customer_id: dbCustomerId } : {}),
+          date: payload.date,
+          appointment_date: payload.date,
+          start_time: formattedStartTime,
+          end_time: endTime,
+          total_price: totalPrice,
+          payment_method: resolvedPayment,
+          booking_source: resolvedSource,
+          booked_by_staff_name: assignedStaffList.length > 0 ? assignedStaffList.map(s => s.name).join(', ') : bookedByStaffName,
+          owner_approval_status: ownerApprovalStatus,
+          status: resolvedStatus,
+          reference_number: dbRef,
+          notes: payload.notes?.trim() || undefined
+        };
+
+        let { data: aptData, error: aptErr } = await this.supabase.clientInstance
+          .from('appointments')
+          .insert({
+            ...baseInsert,
+            gross_amount: catalogPrice,
+            net_revenue: totalPrice
+          })
+          .select('id, reference_number')
+          .maybeSingle();
+
+        // Retry without Phase 2 breakdown columns if SQL migration hasn't been run yet
+        if (aptErr) {
+          const retryRes = await this.supabase.clientInstance
+            .from('appointments')
+            .insert(baseInsert)
+            .select('id, reference_number')
+            .maybeSingle();
+          aptData = retryRes.data;
+          aptErr = retryRes.error;
+        }
+
+        // Fallback if appointments.status enum rejects 'checked_in' / 'in_progress' before SQL migration
+        if (aptErr && (resolvedStatus === 'checked_in' || resolvedStatus === 'in_progress')) {
+          const fallbackRes = await this.supabase.clientInstance
+            .from('appointments')
+            .insert({ ...baseInsert, status: 'booked' })
+            .select('id, reference_number')
+            .maybeSingle();
+          aptData = fallbackRes.data;
+          aptErr = fallbackRes.error;
+        }
+
+        if (!aptErr && aptData?.id) {
+          dbId = aptData.id;
+          dbRef = aptData.reference_number || dbRef;
+
+          // 3. Link services & staff assignments
+          const validServiceIds = serviceItems.map(s => s.id).filter(isUuid);
+          if (validServiceIds.length > 0) {
+            const { data: insertedSrvRows } = await this.supabase.clientInstance
+              .from('appointment_services')
+              .insert(validServiceIds.map(sid => ({ appointment_id: dbId, service_id: sid })))
+              .select('id');
+
+            const validStaffIds = assignedStaffList.map(s => s.id).filter(isUuid);
+            if (insertedSrvRows && insertedSrvRows.length > 0 && validStaffIds.length > 0) {
+              const staffLinks: { appointment_service_id: string; staff_id: string }[] = [];
+              insertedSrvRows.forEach((row: any) => {
+                validStaffIds.forEach(staffId => {
+                  staffLinks.push({ appointment_service_id: row.id, staff_id: staffId });
+                });
+              });
+              await this.supabase.clientInstance
+                .from('appointment_service_staff')
+                .insert(staffLinks);
+            }
+          }
+        } else if (aptErr) {
+          console.warn('[AdminService] Supabase createManualAppointment error:', aptErr);
+        }
+      } catch (err) {
+        console.warn('[AdminService] Supabase createManualAppointment fallback:', err);
+      }
+    }
+
     const newAppointment: AdminAppointment = {
-      id: 'apt-man-' + Math.random().toString(36).substring(2, 8),
-      referenceNumber: 'TCP-' + Math.floor(100000 + Math.random() * 900000),
+      id: dbId,
+      referenceNumber: dbRef,
       salonId: this.salonId,
       date: payload.date,
-      startTime: payload.startTime.length === 5 ? `${payload.startTime}:00` : payload.startTime,
+      startTime: formattedStartTime,
       endTime: endTime,
-      status: 'booked',
+      status: resolvedStatus,
       customer: {
+        id: dbCustomerId,
         name: payload.customerName.trim(),
         phone: payload.customerPhone.trim()
       },
@@ -875,9 +1153,11 @@ export class AdminService {
         categoryName: primaryService.categoryName
       },
       services: serviceItems,
+      grossAmount: catalogPrice,
+      netRevenue: totalPrice,
       totalPrice: totalPrice,
-      paymentMethod: payload.paymentMethod || (payload.bookingSource === 'walk_in' ? 'cash' : 'upi'),
-      bookingSource: payload.bookingSource || 'walk_in',
+      paymentMethod: resolvedPayment,
+      bookingSource: resolvedSource,
       bookedByStaffId,
       bookedByStaffName,
       ownerApprovalStatus,
@@ -935,6 +1215,46 @@ export class AdminService {
     if (!this.isSuperadmin()) {
       throw new Error('Unauthorized: Only Superadmin can delete appointments.');
     }
+
+    const isUuid = (val?: string | null): boolean =>
+      !!val && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val);
+
+    if (this.supabase.isReady && this.supabase.clientInstance && isUuid(id)) {
+      try {
+        // Delete child junction rows first in case ON DELETE CASCADE is not set
+        const { data: aptServices } = await this.supabase.clientInstance
+          .from('appointment_services')
+          .select('id')
+          .eq('appointment_id', id);
+
+        const aptServiceIds = (aptServices || []).map((r: any) => r.id).filter(Boolean);
+        if (aptServiceIds.length > 0) {
+          await this.supabase.clientInstance
+            .from('appointment_service_staff')
+            .delete()
+            .in('appointment_service_id', aptServiceIds);
+
+          await this.supabase.clientInstance
+            .from('appointment_services')
+            .delete()
+            .eq('appointment_id', id);
+        }
+
+        const { error } = await this.supabase.clientInstance
+          .from('appointments')
+          .delete()
+          .eq('id', id);
+
+        if (error) {
+          console.error('[AdminService] Supabase deleteAppointment error:', error);
+          return false;
+        }
+      } catch (err) {
+        console.warn('[AdminService] Supabase deleteAppointment fallback:', err);
+        return false;
+      }
+    }
+
     this.appointmentsStore.update(list => list.filter(a => a.id !== id));
     return true;
   }
@@ -1050,11 +1370,20 @@ export class AdminService {
   // Update status is allowed for superadmin, and for staff STRICTLY on their own assigned appointments
   async updateAppointmentStatus(
     appointmentId: string,
-    status: 'booked' | 'completed' | 'cancelled' | 'no_show'
+    status: 'booked' | 'checked_in' | 'in_progress' | 'completed' | 'cancelled' | 'no_show'
   ): Promise<boolean> {
     const targetApt = this.appointmentsStore().find(a => a.id === appointmentId);
     if (!targetApt) {
       return false;
+    }
+
+    // Guard: Cannot mark FUTURE appointments as completed
+    if (status === 'completed') {
+      const today = new Date().toISOString().split('T')[0];
+      if (targetApt.date > today) {
+        console.warn(`[AdminService] Blocked: Cannot mark future appointment ${appointmentId} (${targetApt.date}) as completed.`);
+        return false;
+      }
     }
 
     // Role check: If staff, ensure the appointment is assigned to them
@@ -1073,12 +1402,21 @@ export class AdminService {
       ownerApprovalStatus = 'pending';
     }
 
-    if (this.supabase.isReady && this.supabase.clientInstance) {
+    const isUuid = (id?: string | null): boolean => !!id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+
+    if (this.supabase.isReady && this.supabase.clientInstance && isUuid(appointmentId)) {
       try {
-        await this.supabase.clientInstance
+        const { error } = await this.supabase.clientInstance
           .from('appointments')
-          .update({ status })
+          .update({
+            status,
+            status_changed_by: statusChangedBy,
+            owner_approval_status: ownerApprovalStatus
+          })
           .eq('id', appointmentId);
+        if (error) {
+          console.warn('[AdminService] Supabase updateStatus error:', error);
+        }
       } catch (err) {
         console.warn('[AdminService] Supabase updateStatus error:', err);
       }
@@ -1099,6 +1437,172 @@ export class AdminService {
       })
     );
     return true;
+  }
+
+  /**
+   * Complete an appointment via Checkout Modal:
+   * Supports mid-service add-ons, net-of-discount revenue (commission base),
+   * payment mode settlement, optional 18% GST, and pass-through stylist tips.
+   */
+  async completeAppointmentCheckout(
+    appointmentId: string,
+    payload: CompleteCheckoutPayload
+  ): Promise<{ success: boolean; appointment?: AdminAppointment; error?: string }> {
+    const targetApt = this.appointmentsStore().find(a => a.id === appointmentId);
+    if (!targetApt) {
+      return { success: false, error: 'Appointment not found.' };
+    }
+
+    // Future-date guard: cannot complete future appointments
+    const today = new Date().toISOString().split('T')[0];
+    if (targetApt.date > today) {
+      return { success: false, error: 'Cannot complete a future appointment.' };
+    }
+
+    if (!payload.services || payload.services.length === 0) {
+      return { success: false, error: 'At least one service is required to complete checkout.' };
+    }
+
+    let statusChangedBy = 'Superadmin (Owner)';
+    let ownerApprovalStatus: 'pending' | 'approved' = 'approved';
+
+    if (this.isStaff()) {
+      const myStaffId = this.currentStaffId();
+      const isAssignedToMe = targetApt.assignedStaff.some(s => s.id === myStaffId);
+      if (!isAssignedToMe) {
+        return { success: false, error: 'Unauthorized: Staff can only complete their own assigned appointments.' };
+      }
+      statusChangedBy = (this.currentUser()?.name || 'Staff') + ' (Staff)';
+      ownerApprovalStatus = 'pending';
+    }
+
+    const services = [...payload.services];
+    const primaryService = services[0];
+    const totalDuration = services.reduce((sum, s) => sum + s.durationMinutes, 0);
+    const combinedName = services.length > 1 ? services.map(s => s.name).join(' + ') : primaryService.name;
+
+    const grossAmount = services.reduce((sum, s) => sum + Number(s.price || 0), 0);
+    const discountAmount = Math.max(0, Math.min(Number(payload.discountAmount || 0), grossAmount));
+    const netRevenue = grossAmount - discountAmount; // Commission base (pre-tax, post-discount)
+    const gstAmount = payload.includeGst ? Math.round(netRevenue * 0.18) : 0;
+    const tipAmount = Math.max(0, Number(payload.tipAmount || 0));
+    const totalPrice = netRevenue + gstAmount;
+
+    const isUuid = (id?: string | null): boolean => !!id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+
+    if (this.supabase.isReady && this.supabase.clientInstance && isUuid(appointmentId)) {
+      try {
+        const baseFields: Record<string, any> = {
+          status: 'completed',
+          total_price: totalPrice,
+          payment_method: payload.paymentMethod,
+          owner_approval_status: ownerApprovalStatus,
+          status_changed_by: statusChangedBy
+        };
+        if (payload.discountNote?.trim()) {
+          baseFields['custom_price_note'] = payload.discountNote.trim();
+        } else if (discountAmount > 0) {
+          baseFields['custom_price_note'] = `Discount ₹${discountAmount} applied`;
+        }
+
+        const fullFields: Record<string, any> = {
+          ...baseFields,
+          gross_amount: grossAmount,
+          discount_amount: discountAmount,
+          net_revenue: netRevenue,
+          gst_amount: gstAmount,
+          tip_amount: tipAmount
+        };
+
+        const { error: fullErr } = await this.supabase.clientInstance
+          .from('appointments')
+          .update(fullFields)
+          .eq('id', appointmentId);
+
+        if (fullErr) {
+          await this.supabase.clientInstance
+            .from('appointments')
+            .update(baseFields)
+            .eq('id', appointmentId);
+        }
+
+        // Sync any newly added mid-service add-on services to appointment_services
+        const validNewServiceIds = services.map(s => s.id).filter(isUuid);
+        if (validNewServiceIds.length > 0) {
+          const { data: existingRows } = await this.supabase.clientInstance
+            .from('appointment_services')
+            .select('id, service_id')
+            .eq('appointment_id', appointmentId);
+
+          const existingCounts = new Map<string, number>();
+          (existingRows || []).forEach((r: any) => {
+            existingCounts.set(r.service_id, (existingCounts.get(r.service_id) || 0) + 1);
+          });
+
+          const toInsert: { appointment_id: string; service_id: string }[] = [];
+          for (const sid of validNewServiceIds) {
+            const count = existingCounts.get(sid) || 0;
+            if (count > 0) {
+              existingCounts.set(sid, count - 1);
+            } else {
+              toInsert.push({ appointment_id: appointmentId, service_id: sid });
+            }
+          }
+
+          if (toInsert.length > 0) {
+            await this.supabase.clientInstance
+              .from('appointment_services')
+              .insert(toInsert);
+          }
+        }
+      } catch (err) {
+        console.warn('[AdminService] Supabase completeAppointmentCheckout error:', err);
+      }
+    }
+
+    let updatedApt: AdminAppointment | undefined;
+    this.appointmentsStore.update(items =>
+      items.map(apt => {
+        if (apt.id === appointmentId) {
+          const startParts = apt.startTime.split(':');
+          const startHour = parseInt(startParts[0], 10);
+          const startMin = parseInt(startParts[1] || '0', 10);
+          const totalMinutes = startHour * 60 + startMin + totalDuration;
+          const endHour = Math.floor(totalMinutes / 60);
+          const endMin = totalMinutes % 60;
+          const endTime = `${String(endHour).padStart(2, '0')}:${String(endMin).padStart(2, '0')}:00`;
+
+          updatedApt = {
+            ...apt,
+            status: 'completed',
+            endTime,
+            service: {
+              id: primaryService.id,
+              name: combinedName,
+              durationMinutes: totalDuration,
+              price: netRevenue,
+              categoryName: primaryService.categoryName
+            },
+            services,
+            grossAmount,
+            discountAmount,
+            netRevenue,
+            gstAmount,
+            tipAmount,
+            totalPrice,
+            customPriceNote: payload.discountNote?.trim() || (discountAmount > 0 ? `Discount ₹${discountAmount} applied` : apt.customPriceNote),
+            paymentMethod: payload.paymentMethod,
+            statusChangedBy,
+            statusChangedAt: new Date().toISOString(),
+            ownerApprovalStatus
+          };
+          return updatedApt;
+        }
+        return apt;
+      })
+    );
+
+    return { success: true, appointment: updatedApt };
   }
 
   // Owner End-of-Day Review: Approve an individual booking
@@ -1417,5 +1921,132 @@ export class AdminService {
 
     this.openingHoursStore.set([...hours]);
     return true;
+  }
+
+  // --- CUSTOMER CRM & STYLIST PREFERENCE NOTES ---
+
+  private getCustomerNotesMap(): Record<string, string> {
+    try {
+      const raw = localStorage.getItem('croppers_customer_notes');
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  }
+
+  private cacheLocalCustomerNote(phone: string, notes: string): void {
+    const cleanPhone = (phone || '').trim();
+    if (!cleanPhone) return;
+    const map = this.getCustomerNotesMap();
+    map[cleanPhone] = notes.trim();
+    try {
+      localStorage.setItem('croppers_customer_notes', JSON.stringify(map));
+    } catch {
+      // ignore storage quota errors
+    }
+  }
+
+  getCustomerPreferenceNotes(phone: string): string {
+    const cleanPhone = (phone || '').trim();
+    if (!cleanPhone) return '';
+    return this.getCustomerNotesMap()[cleanPhone] || '';
+  }
+
+  saveCustomerPreferenceNotes(phone: string, notes: string): void {
+    const cleanPhone = (phone || '').trim();
+    if (!cleanPhone) return;
+    const trimmedNotes = notes.trim();
+    this.cacheLocalCustomerNote(cleanPhone, trimmedNotes);
+
+    if (this.supabase.isReady && this.supabase.clientInstance) {
+      Promise.resolve(
+        this.supabase.clientInstance
+          .from('customers')
+          .update({ preference_notes: trimmedNotes })
+          .eq('salon_id', this.salonId)
+          .eq('phone', cleanPhone)
+      ).catch(() => {
+        // Ignore if SQL migration has not added preference_notes yet
+      });
+    }
+  }
+
+  async getCustomerCrmProfiles(): Promise<CustomerCrmProfile[]> {
+    // Uses getAppointments(), which strictly enforces Staff vs Superadmin isolation
+    const appointments = await this.getAppointments();
+    const notesMap = this.getCustomerNotesMap();
+    const grouped = new Map<string, AdminAppointment[]>();
+
+    for (const apt of appointments) {
+      const phone = (apt.customer?.phone || '').trim() || `unknown-${apt.customer?.name || apt.id}`;
+      const list = grouped.get(phone) || [];
+      list.push(apt);
+      grouped.set(phone, list);
+    }
+
+    const todayMs = new Date(new Date().toISOString().split('T')[0]).getTime();
+    const profiles: CustomerCrmProfile[] = [];
+
+    grouped.forEach((apts, phone) => {
+      const sorted = [...apts].sort((a, b) => b.date.localeCompare(a.date) || b.startTime.localeCompare(a.startTime));
+      const latest = sorted[0];
+      const completed = sorted.filter(a => a.status === 'completed');
+
+      const lifetimeSpend = completed.reduce(
+        (sum, a) => sum + Number(a.netRevenue ?? a.totalPrice ?? a.service.price ?? 0),
+        0
+      );
+
+      // Preferred stylist by frequency
+      const stylistCounts = new Map<string, number>();
+      sorted.forEach(a => {
+        a.assignedStaff.forEach(s => {
+          stylistCounts.set(s.name, (stylistCounts.get(s.name) || 0) + 1);
+        });
+      });
+      let preferredStylist = 'Any Stylist';
+      let maxStylistCount = 0;
+      stylistCounts.forEach((count, name) => {
+        if (count > maxStylistCount) {
+          maxStylistCount = count;
+          preferredStylist = name;
+        }
+      });
+
+      // Top services by frequency
+      const serviceCounts = new Map<string, number>();
+      sorted.forEach(a => {
+        const items = a.services && a.services.length > 0 ? a.services : [a.service];
+        items.forEach(s => {
+          serviceCounts.set(s.name, (serviceCounts.get(s.name) || 0) + 1);
+        });
+      });
+      const topServices = Array.from(serviceCounts.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 3)
+        .map(entry => entry[0]);
+
+      const lastVisitDate = (completed[0] || latest).date;
+      const lastVisitMs = lastVisitDate ? new Date(lastVisitDate).getTime() : NaN;
+      const daysSinceLastVisit = !isNaN(lastVisitMs)
+        ? Math.max(0, Math.floor((todayMs - lastVisitMs) / 86400000))
+        : null;
+
+      profiles.push({
+        phone,
+        name: latest.customer.name || 'Guest',
+        totalVisits: sorted.length,
+        completedVisits: completed.length,
+        lifetimeSpend,
+        lastVisitDate,
+        daysSinceLastVisit,
+        preferredStylist,
+        topServices,
+        preferenceNotes: notesMap[phone] || '',
+        appointments: sorted
+      });
+    });
+
+    return profiles.sort((a, b) => b.lifetimeSpend - a.lifetimeSpend || b.totalVisits - a.totalVisits);
   }
 }
