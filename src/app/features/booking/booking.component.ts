@@ -101,7 +101,7 @@ import { FormattedSlot } from '../../core/models/slot.model';
                   <line x1="12" y1="8" x2="12" y2="12"></line>
                   <line x1="12" y1="16" x2="12.01" y2="16"></line>
                 </svg>
-                <span>Please arrive 5 minutes prior to your reserved time. Need assistance? Call <strong>+91 78488 27245</strong>.</span>
+                <span>Please arrive 5 minutes prior to your reserved time. Need assistance? Call <strong>+91 9753667828</strong>.</span>
               </div>
 
               <div class="success-actions">
@@ -471,7 +471,7 @@ import { FormattedSlot } from '../../core/models/slot.model';
                 <div class="croppers-card summary-card">
                   <div class="summary-header">
                     <span class="summary-salon-title">The Croppers</span>
-                    <span class="summary-salon-sub">Jabalpur, Madhya Pradesh</span>
+                    <span class="summary-salon-sub">Shop No.-309, 2nd Floor, Mangalam Tower, Behind Shree Shivam, Gorakhpur Main Road, Gorakhpur, Jabalpur-482001, Madhya Pradesh</span>
                   </div>
 
                   <div class="summary-body">

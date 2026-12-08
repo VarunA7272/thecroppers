@@ -104,7 +104,7 @@ import { SalonOpeningHour, Salon } from '../../../core/models/salon.model';
                 id="salonPhone" 
                 formControlName="phone" 
                 class="form-control" 
-                placeholder="+91 78488 27245">
+                placeholder="+91 9753667828">
             </div>
 
             <div class="form-group">
@@ -114,7 +114,7 @@ import { SalonOpeningHour, Salon } from '../../../core/models/salon.model';
                 id="salonCity" 
                 formControlName="city" 
                 class="form-control" 
-                placeholder="Jabalpur, Madhya Pradesh, India">
+                placeholder="Shop No.-309, 2nd Floor, Mangalam Tower, Behind Shree Shivam, Gorakhpur Main Road, Gorakhpur, Jabalpur-482001, Madhya Pradesh">
             </div>
 
             <div class="form-row">

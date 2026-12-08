@@ -590,7 +590,7 @@ export class BookingService {
   private normalizeBookingError(error: any): string {
     const msg = error?.message || error?.details || (typeof error === 'string' ? error : '');
     if (!msg) {
-      return 'Unable to complete your reservation. Please try again or call +91 78488 27245.';
+      return 'Unable to complete your reservation. Please try again or call +91 9753667828.';
     }
     if (msg.toLowerCase().includes('no longer available') || msg.toLowerCase().includes('already booked')) {
       return 'Sorry, this time slot was just booked by someone else. Please choose another time.';

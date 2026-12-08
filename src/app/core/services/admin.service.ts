@@ -42,6 +42,7 @@ export class AdminService {
 
   // In-memory Staff store (starts empty; populated from Supabase or via UI)
   private readonly staffStore = signal<StaffMember[]>([]);
+  private staffEmailColumnSupported = true;
 
   // In-memory Categories store (starts empty; populated from Supabase or via UI)
   private readonly categoriesStore = signal<ServiceCategory[]>([]);
@@ -218,6 +219,30 @@ export class AdminService {
     localStorage.removeItem('croppers_admin_user');
   }
 
+  async changeOwnPassword(newPassword: string): Promise<{ success: boolean; error?: string }> {
+    const trimmed = newPassword.trim();
+    if (trimmed.length < 6) {
+      return { success: false, error: 'Password must be at least 6 characters.' };
+    }
+    if (!this.currentUser()) {
+      return { success: false, error: 'You must be signed in to change your password.' };
+    }
+    if (this.supabase.isReady && this.supabase.clientInstance) {
+      try {
+        const { error } = await this.supabase.clientInstance.auth.updateUser({
+          password: trimmed
+        });
+        if (error) {
+          return { success: false, error: error.message || 'Could not update password.' };
+        }
+        return { success: true };
+      } catch (err: any) {
+        return { success: false, error: err?.message || 'Failed to update password.' };
+      }
+    }
+    return { success: false, error: 'Password change requires an active Supabase connection.' };
+  }
+
   private resolveMatchingStaffId(
     staffMembers: StaffMember[],
     email: string,
@@ -327,13 +352,16 @@ export class AdminService {
           .from('staff')
           .insert({
             ...baseStaffInsert,
-            ...(cleanEmail ? { email: cleanEmail } : {})
+            ...(cleanEmail && this.staffEmailColumnSupported ? { email: cleanEmail } : {})
           })
           .select()
           .single();
 
         // Retry without email column if DB hasn't added staff.email yet
-        if (error && cleanEmail) {
+        if (error && cleanEmail && this.staffEmailColumnSupported) {
+          if (error.code === 'PGRST204' || (error.message || '').includes("'email'")) {
+            this.staffEmailColumnSupported = false;
+          }
           const retry = await this.supabase.clientInstance
             .from('staff')
             .insert(baseStaffInsert)
@@ -411,11 +439,14 @@ export class AdminService {
           .from('staff')
           .update({
             ...updatePayload,
-            ...(cleanEmail !== undefined ? { email: cleanEmail } : {})
+            ...(cleanEmail !== undefined && this.staffEmailColumnSupported ? { email: cleanEmail } : {})
           })
           .eq('id', id);
 
-        if (error && cleanEmail !== undefined) {
+        if (error && cleanEmail !== undefined && this.staffEmailColumnSupported) {
+          if (error.code === 'PGRST204' || (error.message || '').includes("'email'")) {
+            this.staffEmailColumnSupported = false;
+          }
           await this.supabase.clientInstance
             .from('staff')
             .update(updatePayload)
@@ -445,7 +476,7 @@ export class AdminService {
         return s;
       })
     );
-
+    this.syncCurrentUserStaffId(this.staffStore());
     return updatedStaff;
   }
 

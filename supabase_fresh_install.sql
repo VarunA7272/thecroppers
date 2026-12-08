@@ -221,7 +221,7 @@ VALUES (
     'f8d3c307-37a2-465c-902f-e023974aa562',
     'The Croppers',
     'the-croppers',
-    'Jabalpur, Madhya Pradesh, India',
+    'Shop No.-309, 2nd Floor, Mangalam Tower, Behind Shree Shivam, Gorakhpur Main Road, Gorakhpur, Jabalpur-482001, Madhya Pradesh',
     '+917848827245',
     'Asia/Kolkata',
     'INR',

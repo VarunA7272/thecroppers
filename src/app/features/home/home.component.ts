@@ -251,7 +251,7 @@ import { ScrollRevealDirective } from '../../core/directives/scroll-reveal.direc
               <span class="stat-label">Convenient Weekday & Weekend Hours</span>
             </div>
             <div class="stat-card">
-              <span class="stat-num">+91 78488 27245</span>
+              <span class="stat-num">+91 9753667828</span>
               <span class="stat-label">Direct Concierge Line</span>
             </div>
           </div>

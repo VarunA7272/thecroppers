@@ -1,11 +1,12 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
+import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AdminService } from '../../../core/services/admin.service';
 
 @Component({
   selector: 'app-admin-layout',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, ReactiveFormsModule],
   template: `
     <div class="admin-wrapper">
       <!-- Admin Top Bar -->
@@ -21,7 +22,7 @@ import { AdminService } from '../../../core/services/admin.service';
               </div>
             </div>
 
-            <!-- Top Right: Admin Badge, User Info, and Sign Out Button -->
+            <!-- Top Right: Admin Badge, User Info, Change Password, and Sign Out Button -->
             <div class="admin-user-group">
               <span class="admin-badge" [class.staff-badge]="adminService.isStaff()">
                 {{ adminService.isSuperadmin() ? 'SUPERADMIN' : 'STAFF' }}
@@ -30,6 +31,13 @@ import { AdminService } from '../../../core/services/admin.service';
                 <span class="user-name">{{ adminService.currentUser()?.name || 'Administrator' }}</span>
                 <span class="user-role">{{ adminService.isSuperadmin() ? 'Owner' : 'Staff' }}</span>
               </div>
+              <button type="button" class="btn btn-outline btn-sm change-pw-btn" (click)="openPasswordModal()" title="Change Password">
+                <svg class="logout-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                </svg>
+                <span class="logout-text">Password</span>
+              </button>
               <button type="button" class="btn btn-outline btn-sm logout-btn" (click)="onLogout()" title="Sign Out">
                 <svg class="logout-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
@@ -131,6 +139,101 @@ import { AdminService } from '../../../core/services/admin.service';
       <main class="admin-content-area">
         <router-outlet></router-outlet>
       </main>
+
+      @if (pwToast()) {
+        <div class="pw-toast" role="status">{{ pwToast() }}</div>
+      }
+
+      @if (isPasswordModalOpen()) {
+        <div class="pw-modal-backdrop" (click)="closePasswordModal()">
+          <div class="pw-modal-card" (click)="$event.stopPropagation()">
+            <div class="pw-modal-header">
+              <h3>Change Your Password</h3>
+              <button type="button" class="pw-close-btn" (click)="closePasswordModal()" aria-label="Close">✕</button>
+            </div>
+
+            <form [formGroup]="passwordForm" (ngSubmit)="submitPasswordChange()" class="pw-modal-body">
+              <p class="pw-modal-sub">
+                Update login password for <strong>{{ adminService.currentUser()?.email }}</strong>.
+              </p>
+
+              <div class="form-group">
+                <label class="form-label" for="ownNewPassword">New Password (min 6 chars)</label>
+                <div class="password-input-wrap">
+                  <input
+                    [type]="showNewPassword() ? 'text' : 'password'"
+                    id="ownNewPassword"
+                    formControlName="newPassword"
+                    class="form-control"
+                    placeholder="Enter new password">
+                  <button
+                    type="button"
+                    class="toggle-password-btn"
+                    (click)="showNewPassword.set(!showNewPassword())"
+                    [attr.aria-label]="showNewPassword() ? 'Hide password' : 'Show password'">
+                    @if (showNewPassword()) {
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                        <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+                        <line x1="1" y1="1" x2="23" y2="23"/>
+                      </svg>
+                    } @else {
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                        <circle cx="12" cy="12" r="3"/>
+                      </svg>
+                    }
+                  </button>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="ownConfirmPassword">Confirm New Password</label>
+                <div class="password-input-wrap">
+                  <input
+                    [type]="showConfirmPassword() ? 'text' : 'password'"
+                    id="ownConfirmPassword"
+                    formControlName="confirmPassword"
+                    class="form-control"
+                    placeholder="Re-enter new password">
+                  <button
+                    type="button"
+                    class="toggle-password-btn"
+                    (click)="showConfirmPassword.set(!showConfirmPassword())"
+                    [attr.aria-label]="showConfirmPassword() ? 'Hide confirm password' : 'Show confirm password'">
+                    @if (showConfirmPassword()) {
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                        <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+                        <line x1="1" y1="1" x2="23" y2="23"/>
+                      </svg>
+                    } @else {
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                        <circle cx="12" cy="12" r="3"/>
+                      </svg>
+                    }
+                  </button>
+                </div>
+                @if (passwordForm.hasError('passwordMismatch') && (passwordForm.get('confirmPassword')?.dirty || passwordForm.get('confirmPassword')?.touched)) {
+                  <span class="field-error-hint">Passwords do not match</span>
+                }
+              </div>
+
+              @if (pwError()) {
+                <div class="pw-error-banner">{{ pwError() }}</div>
+              }
+
+              <div class="pw-modal-actions">
+                <button type="button" class="btn btn-outline btn-sm" (click)="closePasswordModal()">Cancel</button>
+                <button type="submit" class="btn btn-primary btn-sm" [disabled]="passwordForm.invalid || isSavingPassword()">
+                  {{ isSavingPassword() ? 'Updating...' : 'Update Password' }}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      }
     </div>
   `,
   styleUrl: './admin-layout.component.css'
@@ -138,6 +241,59 @@ import { AdminService } from '../../../core/services/admin.service';
 export class AdminLayoutComponent {
   readonly adminService = inject(AdminService);
   private readonly router = inject(Router);
+  private readonly fb = inject(FormBuilder);
+
+  readonly isPasswordModalOpen = signal<boolean>(false);
+  readonly isSavingPassword = signal<boolean>(false);
+  readonly showNewPassword = signal<boolean>(false);
+  readonly showConfirmPassword = signal<boolean>(false);
+  readonly pwError = signal<string | null>(null);
+  readonly pwToast = signal<string | null>(null);
+
+  passwordForm: FormGroup = this.fb.group(
+    {
+      newPassword: ['', [Validators.required, Validators.minLength(6)]],
+      confirmPassword: ['', [Validators.required]]
+    },
+    {
+      validators: (group: FormGroup) => {
+        const p1 = group.get('newPassword')?.value || '';
+        const p2 = group.get('confirmPassword')?.value || '';
+        return p1 && p2 && p1 !== p2 ? { passwordMismatch: true } : null;
+      }
+    }
+  );
+
+  openPasswordModal(): void {
+    this.pwError.set(null);
+    this.showNewPassword.set(false);
+    this.showConfirmPassword.set(false);
+    this.passwordForm.reset({ newPassword: '', confirmPassword: '' });
+    this.isPasswordModalOpen.set(true);
+  }
+
+  closePasswordModal(): void {
+    this.isPasswordModalOpen.set(false);
+  }
+
+  async submitPasswordChange(): Promise<void> {
+    if (this.passwordForm.invalid) return;
+    this.isSavingPassword.set(true);
+    this.pwError.set(null);
+
+    const newPassword = this.passwordForm.value.newPassword || '';
+    const res = await this.adminService.changeOwnPassword(newPassword);
+
+    this.isSavingPassword.set(false);
+    if (!res.success) {
+      this.pwError.set(res.error || 'Could not update password.');
+      return;
+    }
+
+    this.closePasswordModal();
+    this.pwToast.set('Password updated successfully.');
+    setTimeout(() => this.pwToast.set(null), 3500);
+  }
 
   async onLogout(): Promise<void> {
     await this.adminService.logout();

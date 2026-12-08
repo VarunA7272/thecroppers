@@ -37,7 +37,7 @@ import { SalonInfoService } from '../../core/services/salon.service';
                     </div>
                     <div class="item-content">
                       <span class="item-label">Telephone</span>
-                      <a href="tel:+917848827245" class="item-link phone-highlight">+91 78488 27245</a>
+                      <a href="tel:+919753667828" class="item-link phone-highlight">+91 9753667828</a>
                       <span class="item-sub">Direct Salon Desk & WhatsApp</span>
                     </div>
                   </div>
@@ -53,7 +53,9 @@ import { SalonInfoService } from '../../core/services/salon.service';
                       <span class="item-label">Address</span>
                       <p class="address-text">
                         The Croppers Salon<br>
-                        Jabalpur, Madhya Pradesh, India
+                        Shop No.-309, 2nd Floor, Mangalam Tower,<br>
+                        Behind Shree Shivam, Gorakhpur Main Road,<br>
+                        Gorakhpur, Jabalpur-482001, Madhya Pradesh
                       </p>
                     </div>
                   </div>
@@ -76,7 +78,7 @@ import { SalonInfoService } from '../../core/services/salon.service';
                   <a routerLink="/book" class="btn btn-primary btn-block">
                     Book An Appointment Online
                   </a>
-                  <a href="tel:+917848827245" class="btn btn-outline btn-block">
+                  <a href="tel:+919753667828" class="btn btn-outline btn-block">
                     Call Concierge Now
                   </a>
                 </div>
@@ -114,9 +116,9 @@ import { SalonInfoService } from '../../core/services/salon.service';
                       <circle cx="12" cy="10" r="3"></circle>
                     </svg>
                     <h4>The Croppers Jabalpur</h4>
-                    <p>Jabalpur, Madhya Pradesh, India</p>
+                    <p>Shop No.-309, 2nd Floor, Mangalam Tower, Behind Shree Shivam, Gorakhpur Main Road, Gorakhpur, Jabalpur-482001, Madhya Pradesh</p>
                     <a 
-                      href="https://maps.google.com/?q=The+Croppers+Jabalpur+Madhya+Pradesh" 
+                      href="https://maps.app.goo.gl/sE2GX4nT9VfzyMGD7" 
                       target="_blank" 
                       rel="noopener noreferrer" 
                       class="btn btn-outline btn-sm">

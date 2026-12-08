@@ -123,8 +123,8 @@ import { ScrollRevealDirective } from '../../core/directives/scroll-reveal.direc
               </p>
             </div>
             <div class="note-action">
-              <a href="tel:+917848827245" class="btn btn-outline">
-                Call +91 78488 27245
+              <a href="tel:+919753667828" class="btn btn-outline">
+                Call +91 9753667828
               </a>
             </div>
           </div>

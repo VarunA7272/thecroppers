@@ -70,3 +70,11 @@ SET
     tip_amount = COALESCE(tip_amount, 0)
 WHERE total_price IS NOT NULL
   AND (net_revenue IS NULL OR gross_amount IS NULL);
+
+-- 5. Add email column on staff table (for staff login & owner stylist linking)
+ALTER TABLE public.staff
+    ADD COLUMN IF NOT EXISTS email TEXT;
+
+-- Refresh PostgREST schema cache so API picks up new columns immediately
+NOTIFY pgrst, 'reload schema';
+

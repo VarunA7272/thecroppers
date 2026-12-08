@@ -90,13 +90,13 @@ import { ScrollRevealDirective } from '../../core/directives/scroll-reveal.direc
             <div class="visit-grid">
               <div class="visit-details">
                 <span class="section-eyebrow">Visit The Salon</span>
-                <h3 class="visit-title">Located in Jabalpur, Madhya Pradesh</h3>
+                <h3 class="visit-title">Located in Gorakhpur, Jabalpur</h3>
                 <p>
-                  Conveniently situated in Jabalpur, The Croppers offers tranquil grooming suites with dedicated parking access and welcoming hospitality.
+                  Shop No.-309, 2nd Floor, Mangalam Tower, Behind Shree Shivam, Gorakhpur Main Road, Gorakhpur, Jabalpur-482001, Madhya Pradesh — tranquil grooming suites with convenient access and welcoming hospitality.
                 </p>
                 <div class="visit-contact-line">
                   <span>Direct phone:</span>
-                  <a href="tel:+917848827245">+91 78488 27245</a>
+                  <a href="tel:+919753667828">+91 9753667828</a>
                 </div>
               </div>
               <div class="visit-cta">

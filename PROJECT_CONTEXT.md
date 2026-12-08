@@ -288,7 +288,7 @@ HOME=/tmp npx ng build
 |:---|:---|
 | Salon Name | The Croppers |
 | City | Jabalpur, Madhya Pradesh, India |
-| Phone | +91 78488 27245 |
+| Phone | +91 9753667828 |
 | Currency | INR |
 | Timezone | Asia/Kolkata (UTC+5:30) |
 | Hours | Sun 10AM–6PM, Mon–Fri 10AM–8PM, Sat 10AM–9PM |
