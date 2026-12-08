@@ -1,5 +1,7 @@
-import { Injectable, signal, computed } from '@angular/core';
+import { Injectable, inject, signal, computed } from '@angular/core';
 import { GalleryImageItem, WebsiteMediaConfig } from '../models/media.model';
+import { SupabaseService } from './supabase.service';
+import { environment } from '../../../environments/environment';
 
 const STORAGE_KEY = 'the_croppers_media_config';
 
@@ -64,6 +66,8 @@ const DEFAULT_MEDIA_CONFIG: WebsiteMediaConfig = {
   providedIn: 'root'
 })
 export class MediaService {
+  private readonly supabase = inject(SupabaseService);
+  private mediaColumnSupported = true;
   private readonly configState = signal<WebsiteMediaConfig>(this.loadInitialConfig());
 
   // Public readonly signals
@@ -73,6 +77,68 @@ export class MediaService {
   readonly aboutImageUrl = computed(() => this.configState().aboutImageUrl);
   readonly aboutImageAlt = computed(() => this.configState().aboutImageAlt);
   readonly galleryItems = computed(() => this.configState().galleryItems);
+
+  constructor() {
+    void this.refreshFromSupabase();
+  }
+
+  async refreshFromSupabase(): Promise<void> {
+    if (!this.supabase.isReady || !this.supabase.clientInstance || !this.mediaColumnSupported) {
+      return;
+    }
+    try {
+      const { data, error } = await this.supabase.clientInstance
+        .from('salons')
+        .select('media_config')
+        .eq('id', environment.salonId)
+        .maybeSingle();
+
+      if (error) {
+        if (error.code === 'PGRST204' || (error.message || '').includes('media_config')) {
+          this.mediaColumnSupported = false;
+        }
+        return;
+      }
+
+      const remote = data?.media_config as Partial<WebsiteMediaConfig> | null;
+      if (remote && remote.heroImageUrl && Array.isArray(remote.galleryItems)) {
+        const merged: WebsiteMediaConfig = {
+          heroImageUrl: remote.heroImageUrl,
+          heroImageAlt: remote.heroImageAlt || DEFAULT_MEDIA_CONFIG.heroImageAlt,
+          aboutImageUrl: remote.aboutImageUrl || DEFAULT_MEDIA_CONFIG.aboutImageUrl,
+          aboutImageAlt: remote.aboutImageAlt || DEFAULT_MEDIA_CONFIG.aboutImageAlt,
+          galleryItems: remote.galleryItems
+        };
+        this.configState.set(merged);
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+        } catch {
+          // Storage full or unavailable
+        }
+      }
+    } catch (err) {
+      console.warn('[MediaService] Supabase media_config load fallback:', err);
+    }
+  }
+
+  private async persistToSupabase(config: WebsiteMediaConfig): Promise<void> {
+    if (!this.supabase.isReady || !this.supabase.clientInstance || !this.mediaColumnSupported) {
+      return;
+    }
+    try {
+      const { error } = await this.supabase.clientInstance
+        .from('salons')
+        .update({ media_config: config })
+        .eq('id', environment.salonId);
+
+      if (error && (error.code === 'PGRST204' || (error.message || '').includes('media_config'))) {
+        this.mediaColumnSupported = false;
+        console.warn('[MediaService] salons.media_config column missing in DB. Run supabase_phase1_phase2_migration.sql.');
+      }
+    } catch (err) {
+      console.warn('[MediaService] Supabase media_config save error:', err);
+    }
+  }
 
   private loadInitialConfig(): WebsiteMediaConfig {
     try {
@@ -96,6 +162,7 @@ export class MediaService {
     } catch {
       // Storage full or quota exceeded
     }
+    void this.persistToSupabase(config);
   }
 
   updateHeroBanner(url: string, alt: string): void {

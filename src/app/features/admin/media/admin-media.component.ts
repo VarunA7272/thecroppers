@@ -291,7 +291,8 @@ export class AdminMediaComponent implements OnInit {
     aspectClass: ['normal', [Validators.required]]
   });
 
-  ngOnInit(): void {
+  async ngOnInit(): Promise<void> {
+    await this.mediaService.refreshFromSupabase();
     this.initBannerForms();
   }
 

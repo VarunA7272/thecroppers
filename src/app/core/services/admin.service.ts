@@ -79,31 +79,99 @@ export class AdminService {
     { dayOfWeek: 'Saturday', openTime: '10:00', closeTime: '21:00', isClosed: false }
   ]);
 
+  private readonly sessionTimeoutMs = 25 * 60 * 1000; // 25 minutes of inactivity
+  private readonly lastActiveStorageKey = 'croppers_admin_last_active';
+
   constructor() {
     this.checkInitialSession();
   }
 
+  touchSessionActivity(): void {
+    try {
+      localStorage.setItem(this.lastActiveStorageKey, String(Date.now()));
+    } catch {
+      // Storage unavailable
+    }
+  }
+
+  isSessionExpired(): boolean {
+    try {
+      const raw = localStorage.getItem(this.lastActiveStorageKey);
+      if (!raw) return false;
+      const lastActive = Number(raw);
+      if (!Number.isFinite(lastActive)) return false;
+      return Date.now() - lastActive > this.sessionTimeoutMs;
+    } catch {
+      return false;
+    }
+  }
+
   private checkInitialSession(): void {
+    void this.restoreSessionFromSupabase();
     if (this.supabase.isReady && this.supabase.clientInstance) {
-      this.supabase.clientInstance.auth.getSession().then(({ data: { session } }) => {
-        if (session?.user) {
-          const role = (session.user.user_metadata?.['role'] as 'superadmin' | 'staff') || 'superadmin';
-          const user: AdminUser = {
-            id: session.user.id,
-            email: session.user.email || 'manager@thecroppers.in',
-            role,
-            name: session.user.user_metadata?.['name'] || (role === 'superadmin' ? 'Salon Owner' : 'Staff Member'),
-            staffId: session.user.user_metadata?.['staff_id']
-          };
-          this.currentUser.set(user);
-          localStorage.setItem('croppers_admin_user', JSON.stringify(user));
+      this.supabase.clientInstance.auth.onAuthStateChange((event) => {
+        if (event === 'SIGNED_OUT') {
+          this.currentUser.set(null);
+          localStorage.removeItem('croppers_admin_user');
+          localStorage.removeItem(this.lastActiveStorageKey);
         }
       });
     }
   }
 
+  async restoreSessionFromSupabase(): Promise<boolean> {
+    if (this.isSessionExpired()) {
+      await this.logout();
+      return false;
+    }
+
+    if (this.currentUser()) {
+      this.touchSessionActivity();
+      return true;
+    }
+
+    if (!this.supabase.isReady || !this.supabase.clientInstance) {
+      return false;
+    }
+
+    try {
+      const { data: { session } } = await this.supabase.clientInstance.auth.getSession();
+      if (session?.user) {
+        const emailLower = (session.user.email || '').toLowerCase().trim();
+        const isOwnerEmail = emailLower === 'thecropperz@gmail.com';
+        const metaRole = session.user.user_metadata?.['role'] as 'superadmin' | 'staff' | undefined;
+        const role: 'superadmin' | 'staff' =
+          isOwnerEmail ? 'superadmin'
+          : metaRole === 'superadmin' ? 'superadmin'
+          : 'staff';
+
+        const existing = this.getStoredUser();
+        const user: AdminUser = {
+          id: session.user.id,
+          email: session.user.email || 'manager@thecroppers.in',
+          role,
+          name: session.user.user_metadata?.['name'] || existing?.name || (role === 'superadmin' ? 'Salon Owner' : 'Staff Member'),
+          staffId: session.user.user_metadata?.['staff_id'] || existing?.staffId
+        };
+        this.currentUser.set(user);
+        localStorage.setItem('croppers_admin_user', JSON.stringify(user));
+        this.touchSessionActivity();
+        return true;
+      }
+    } catch (err) {
+      console.warn('[AdminService] Supabase session restore skipped:', err);
+    }
+
+    return this.currentUser() !== null;
+  }
+
   private getStoredUser(): AdminUser | null {
     try {
+      if (this.isSessionExpired()) {
+        localStorage.removeItem('croppers_admin_user');
+        localStorage.removeItem(this.lastActiveStorageKey);
+        return null;
+      }
       const data = localStorage.getItem('croppers_admin_user');
       return data ? JSON.parse(data) : null;
     } catch {
@@ -163,6 +231,7 @@ export class AdminService {
           };
           this.currentUser.set(user);
           localStorage.setItem('croppers_admin_user', JSON.stringify(user));
+          this.touchSessionActivity();
           return { success: true };
         }
       } catch (err: any) {
@@ -205,6 +274,7 @@ export class AdminService {
       };
       this.currentUser.set(demoUser);
       localStorage.setItem('croppers_admin_user', JSON.stringify(demoUser));
+      this.touchSessionActivity();
       return { success: true };
     }
 
@@ -217,6 +287,7 @@ export class AdminService {
     }
     this.currentUser.set(null);
     localStorage.removeItem('croppers_admin_user');
+    localStorage.removeItem(this.lastActiveStorageKey);
   }
 
   async changeOwnPassword(newPassword: string): Promise<{ success: boolean; error?: string }> {

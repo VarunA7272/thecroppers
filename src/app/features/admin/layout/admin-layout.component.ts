@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AdminService } from '../../../core/services/admin.service';
@@ -238,10 +238,62 @@ import { AdminService } from '../../../core/services/admin.service';
   `,
   styleUrl: './admin-layout.component.css'
 })
-export class AdminLayoutComponent {
+export class AdminLayoutComponent implements OnInit, OnDestroy {
   readonly adminService = inject(AdminService);
   private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder);
+
+  private idleCheckTimer: ReturnType<typeof setInterval> | null = null;
+  private lastTouchMs = 0;
+
+  private readonly onUserActivity = (): void => {
+    const now = Date.now();
+    if (now - this.lastTouchMs > 15000) {
+      this.lastTouchMs = now;
+      this.adminService.touchSessionActivity();
+    }
+  };
+
+  private readonly onVisibilityOrFocus = (): void => {
+    if (document.visibilityState === 'visible') {
+      void this.checkIdleTimeout();
+    }
+  };
+
+  ngOnInit(): void {
+    this.adminService.touchSessionActivity();
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pointerdown', this.onUserActivity, { passive: true });
+      window.addEventListener('keydown', this.onUserActivity, { passive: true });
+      window.addEventListener('touchstart', this.onUserActivity, { passive: true });
+      window.addEventListener('scroll', this.onUserActivity, { passive: true });
+      document.addEventListener('visibilitychange', this.onVisibilityOrFocus);
+      this.idleCheckTimer = setInterval(() => {
+        void this.checkIdleTimeout();
+      }, 60 * 1000);
+    }
+  }
+
+  ngOnDestroy(): void {
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('pointerdown', this.onUserActivity);
+      window.removeEventListener('keydown', this.onUserActivity);
+      window.removeEventListener('touchstart', this.onUserActivity);
+      window.removeEventListener('scroll', this.onUserActivity);
+      document.removeEventListener('visibilitychange', this.onVisibilityOrFocus);
+    }
+    if (this.idleCheckTimer) {
+      clearInterval(this.idleCheckTimer);
+      this.idleCheckTimer = null;
+    }
+  }
+
+  private async checkIdleTimeout(): Promise<void> {
+    if (this.adminService.isAuthenticated() && this.adminService.isSessionExpired()) {
+      await this.adminService.logout();
+      this.router.navigate(['/admin/login'], { queryParams: { reason: 'idle' } });
+    }
+  }
 
   readonly isPasswordModalOpen = signal<boolean>(false);
   readonly isSavingPassword = signal<boolean>(false);

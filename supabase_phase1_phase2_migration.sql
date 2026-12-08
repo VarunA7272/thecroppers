@@ -75,6 +75,10 @@ WHERE total_price IS NOT NULL
 ALTER TABLE public.staff
     ADD COLUMN IF NOT EXISTS email TEXT;
 
+-- 6. Add media_config JSONB column on salons table (persists hero, about, and gallery images across devices)
+ALTER TABLE public.salons
+    ADD COLUMN IF NOT EXISTS media_config JSONB;
+
 -- Refresh PostgREST schema cache so API picks up new columns immediately
 NOTIFY pgrst, 'reload schema';
 

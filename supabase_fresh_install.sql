@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS public.salons (
     currency TEXT DEFAULT 'INR',
     currency_code TEXT DEFAULT 'INR',
     country TEXT DEFAULT 'India',
+    media_config JSONB,
     is_active BOOLEAN DEFAULT true,
     created_at TIMESTAMPTZ DEFAULT now(),
     updated_at TIMESTAMPTZ DEFAULT now()
